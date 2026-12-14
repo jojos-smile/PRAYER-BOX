@@ -19,7 +19,7 @@ export const LEVELS: readonly Level[] = [
   { number: 7, name: 'Artisan(e) de paix', min: 1560 },
   { number: 8, name: 'Pilier', min: 2000 },
   { number: 9, name: 'Éclaireur(se) de constance', min: 2560 },
-  { number: 10, name: 'Niveau 10', min: 3000 }, // nom à confirmer par JYV
+  { number: 10, name: 'Soldat(e) en feu', min: 3000 },
   { number: 11, name: 'Colonne', min: 3700 },
   { number: 12, name: 'Formateur(trice)', min: 4000 },
   { number: 13, name: 'Vétéran(e) de la foi', min: 5000 },
