@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { countWords, isValidSubjectText, MAX_SUBJECT_WORDS } from '../words';
+import { LEVELS, levelFor, levelProgress } from '../levels';
+import { BOWL_CAPACITY, canAddToBowl, canDraw, drawSubject, Subject } from '../bowl';
+import {
+  bestTotal, recordChallengeAbandon, recordChallengeSuccess, recordDailyOpen, recordPrayer,
+  recordTrackerCheck, total, Ledger,
+} from '../points';
+import { canEditDay, monthHalves, TRACKER_ACTIONS } from '../tracker';
+import { CHALLENGES, WHEEL_CHALLENGES, canSpinWheel, drawMonthlyChallenges } from '../challenges';
+import { dayKey, daysInMonth, monthKey } from '../dates';
+
+const now = new Date(2026, 11, 14, 10, 0);
+const empty: Ledger = { events: [] };
+
+function subj(id: string, draws: string[] = [], status: Subject['status'] = 'bowl'): Subject {
+  return { id, categoryId: 'foi', text: 'x', status, createdAt: now.toISOString(), draws };
+}
+const toDay = (iso: string) => dayKey(new Date(iso));
+
+describe('sujets : limite de 20 mots', () => {
+  it('compte les mots', () => {
+    expect(countWords('')).toBe(0);
+    expect(countWords("  Prier pour  l'Éternel ")).toBe(3);
+  });
+  it('accepte 20 mots, refuse 21 et le vide', () => {
+    const w = (n: number) => Array(n).fill('mot').join(' ');
+    expect(isValidSubjectText(w(MAX_SUBJECT_WORDS))).toBe(true);
+    expect(isValidSubjectText(w(21))).toBe(false);
+    expect(isValidSubjectText('   ')).toBe(false);
+  });
+});
+
+describe('bol : 5 à 40 sujets', () => {
+  it('tirage activé à partir de 5', () => {
+    expect(canDraw([1, 2, 3, 4].map((i) => subj(String(i))))).toBe(false);
+    expect(canDraw([1, 2, 3, 4, 5].map((i) => subj(String(i))))).toBe(true);
+  });
+  it('ajout bloqué à 40, sans compter exaucés et corbeille', () => {
+    const full = Array.from({ length: BOWL_CAPACITY }, (_, i) => subj(String(i)));
+    expect(canAddToBowl(full)).toBe(false);
+    expect(canAddToBowl([...full.slice(1), subj('a', [], 'answered')])).toBe(true);
+  });
+  it('privilégie les sujets non tirés aujourd\'hui', () => {
+    const today = now.toISOString();
+    const pool = [subj('a', [today]), subj('b', [today]), subj('c', [today]), subj('d', [today]), subj('e')];
+    for (let i = 0; i < 50; i++) {
+      expect(drawSubject(pool, dayKey(now), toDay)?.id).toBe('e');
+    }
+  });
+  it('ne exclut jamais définitivement un sujet', () => {
+    const today = now.toISOString();
+    const pool = ['a', 'b', 'c', 'd', 'e'].map((id) => subj(id, id === 'a' ? [today, today, today] : [today]));
+    const seen = new Set<string>();
+    let seed = 0;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 5000; i++) seen.add(drawSubject(pool, dayKey(now), toDay, rnd)!.id);
+    expect(seen.has('a')).toBe(true);
+  });
+});
+
+describe('points', () => {
+  it('1 point par jour d\'ouverture, même en rouvrant', () => {
+    let l = recordDailyOpen(empty, '2026-12-14', now);
+    l = recordDailyOpen(l, '2026-12-14', now);
+    expect(total(l)).toBe(1);
+    l = recordDailyOpen(l, '2026-12-15', now);
+    expect(total(l)).toBe(2);
+  });
+  it('10 points de prière maximum par jour', () => {
+    let l = empty;
+    for (let i = 0; i < 12; i++) l = recordPrayer(l, '2026-12-14', `p${i}`, now).ledger;
+    expect(total(l)).toBe(10);
+    l = recordPrayer(l, '2026-12-15', 'p99', now).ledger;
+    expect(total(l)).toBe(11);
+  });
+  it('une même prière ne compte qu\'une fois', () => {
+    let l = recordPrayer(empty, '2026-12-14', 'p1', now).ledger;
+    l = recordPrayer(l, '2026-12-14', 'p1', now).ledger;
+    expect(total(l)).toBe(1);
+  });
+  it('défi réussi +10, abandons 0 puis -5', () => {
+    let l = recordChallengeSuccess(empty, 3, '2026-12', '2026-12-14', now);
+    l = recordChallengeSuccess(l, 3, '2026-12', '2026-12-14', now);
+    expect(total(l)).toBe(10);
+    l = recordChallengeAbandon(l, 4, '2026-12', '2026-12-14', now);
+    expect(total(l)).toBe(10);
+    l = recordChallengeAbandon(l, 5, '2026-12', '2026-12-14', now);
+    expect(total(l)).toBe(5);
+    l = recordChallengeAbandon(l, 6, '2027-01', '2027-01-02', now);
+    expect(total(l)).toBe(5);
+    expect(bestTotal(l)).toBe(10);
+  });
+  it('Ma journée : +1 par croix, retiré si décochée, 9 maximum', () => {
+    let l = empty;
+    for (const a of TRACKER_ACTIONS) l = recordTrackerCheck(l, '2026-12-14', a.id, true, now);
+    expect(total(l)).toBe(9);
+    l = recordTrackerCheck(l, '2026-12-14', 'bible', false, now);
+    expect(total(l)).toBe(8);
+  });
+});
+
+describe('niveaux', () => {
+  it('16 niveaux croissants sans trou', () => {
+    expect(LEVELS).toHaveLength(16);
+    LEVELS.slice(1).forEach((l, i) => expect(l.min).toBeGreaterThan(LEVELS[i].min));
+  });
+  it('bornes', () => {
+    expect(levelFor(0).number).toBe(1);
+    expect(levelFor(29).number).toBe(1);
+    expect(levelFor(30).number).toBe(2);
+    expect(levelFor(9999).number).toBe(15);
+    expect(levelFor(60000).number).toBe(16);
+    expect(levelProgress(60000).ratio).toBe(1);
+    expect(levelProgress(85).ratio).toBe(0.5);
+  });
+});
+
+describe('défis', () => {
+  it('36 défis visibles et 4 bonus invisibles', () => {
+    expect(CHALLENGES).toHaveLength(40);
+    expect(WHEEL_CHALLENGES).toHaveLength(36);
+    expect(CHALLENGES.filter((c) => c.bonus).map((c) => c.id)).toEqual([37, 38, 39, 40]);
+  });
+  it('tire 2 ou 3 défis distincts hors exclus', () => {
+    for (let i = 0; i < 200; i++) {
+      const picked = drawMonthlyChallenges(new Set([1, 2, 3]));
+      expect([2, 3]).toContain(picked.length);
+      expect(new Set(picked.map((c) => c.id)).size).toBe(picked.length);
+      picked.forEach((c) => expect([1, 2, 3]).not.toContain(c.id));
+    }
+  });
+  it('un seul tirage par mois, passage d\'année géré', () => {
+    expect(canSpinWheel(undefined, '2026-12')).toBe(true);
+    expect(canSpinWheel('2026-12', '2026-12')).toBe(false);
+    expect(canSpinWheel('2026-12', monthKey(new Date(2027, 0, 1)))).toBe(true);
+  });
+});
+
+describe('Ma journée : calendrier', () => {
+  it('refuse le futur, accepte aujourd\'hui et hier, refuse avant-hier', () => {
+    expect(canEditDay(new Date(2026, 11, 15), now)).toEqual({ ok: false, reason: 'future' });
+    expect(canEditDay(new Date(2026, 11, 14), now).ok).toBe(true);
+    expect(canEditDay(new Date(2026, 11, 13), now).ok).toBe(true);
+    expect(canEditDay(new Date(2026, 11, 12), now)).toEqual({ ok: false, reason: 'too_old' });
+  });
+  it('deux tableaux par mois, février bissextile', () => {
+    expect(daysInMonth(2028, 2)).toBe(29);
+    const [a, b] = monthHalves(daysInMonth(2026, 2));
+    expect(a).toHaveLength(15);
+    expect(b).toEqual([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+  });
+});
