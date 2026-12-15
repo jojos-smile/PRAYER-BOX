@@ -2,7 +2,12 @@ export const DAILY_OPEN_POINTS = 1;
 export const PRAYER_POINT = 1;
 export const MAX_PRAYER_POINTS_PER_DAY = 10;
 export const CHALLENGE_SUCCESS_POINTS = 10;
-export const CHALLENGE_ABANDON_PENALTY = -5;
+/** Pénalité selon le rang de l'abandon dans le mois : 1er 0, 2e -5, 3e et suivants -2. */
+export function abandonPenalty(rankInMonth: number): number {
+  if (rankInMonth <= 1) return 0;
+  if (rankInMonth === 2) return -5;
+  return -2;
+}
 export const TRACKER_POINT = 1;
 export const MAX_TRACKER_POINTS_PER_DAY = 9;
 
@@ -76,7 +81,7 @@ export function recordChallengeSuccess(ledger: Ledger, challengeId: number, mont
   });
 }
 
-/** 1er abandon du mois : 0 point ; à partir du 2e : -5 points. */
+/** 1er abandon du mois : 0 point ; 2e : -5 points ; 3e et suivants : -2 points. */
 export function recordChallengeAbandon(ledger: Ledger, challengeId: number, month: string, day: string, now: Date): Ledger {
   const key = `challenge_abandon:${month}:${challengeId}`;
   if (ledger.events.some((e) => e.key === key)) return ledger;
@@ -85,7 +90,7 @@ export function recordChallengeAbandon(ledger: Ledger, challengeId: number, mont
     key,
     kind: 'challenge_abandon',
     day,
-    amount: previous === 0 ? 0 : CHALLENGE_ABANDON_PENALTY,
+    amount: abandonPenalty(previous + 1),
     at: now.toISOString(),
   });
 }

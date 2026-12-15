@@ -79,7 +79,7 @@ describe('points', () => {
     l = recordPrayer(l, '2026-12-14', 'p1', now).ledger;
     expect(total(l)).toBe(1);
   });
-  it('défi réussi +10, abandons 0 puis -5', () => {
+  it('défi réussi +10, abandons 0, -5, puis -2', () => {
     let l = recordChallengeSuccess(empty, 3, '2026-12', '2026-12-14', now);
     l = recordChallengeSuccess(l, 3, '2026-12', '2026-12-14', now);
     expect(total(l)).toBe(10);
@@ -87,8 +87,12 @@ describe('points', () => {
     expect(total(l)).toBe(10);
     l = recordChallengeAbandon(l, 5, '2026-12', '2026-12-14', now);
     expect(total(l)).toBe(5);
+    l = recordChallengeAbandon(l, 7, '2026-12', '2026-12-14', now);
+    expect(total(l)).toBe(3);
+    l = recordChallengeAbandon(l, 8, '2026-12', '2026-12-14', now);
+    expect(total(l)).toBe(1);
     l = recordChallengeAbandon(l, 6, '2027-01', '2027-01-02', now);
-    expect(total(l)).toBe(5);
+    expect(total(l)).toBe(1);
     expect(bestTotal(l)).toBe(10);
   });
   it('Ma journée : +1 par croix, retiré si décochée, 9 maximum', () => {
