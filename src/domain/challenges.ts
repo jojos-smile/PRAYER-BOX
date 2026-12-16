@@ -1,6 +1,7 @@
 export interface Challenge {
   id: number;
   title: string;
+  duration: string;
   /** true pour les 4 défis bonus : absents de la roue, jamais montrés avant d'être tirés. */
   bonus: boolean;
   healthNotice?: string;
@@ -53,9 +54,18 @@ const TITLES: string[] = [
   'Prier pour un baptême (par immersion totale) dans le mois.',
 ];
 
+const W = 'Dans la semaine';
+const M = 'Dans le mois';
+const DURATIONS = [
+  '24 h', '48 h', M, W, M, '24 h', W, W, W, '1 matinée', M, W, M, '1 journée', '10 minutes', '1 journée', '1 journée',
+  '24 h', M, '24 h', '24 h puis 48 h', M, M, W, '24 h', '24 h', M, W, '24 h', M, M, W, M, '24 h', M, M,
+  M, W, M, M,
+];
+
 export const CHALLENGES: readonly Challenge[] = TITLES.map((title, i) => ({
   id: i + 1,
   title,
+  duration: DURATIONS[i],
   bonus: i >= 36,
   healthNotice: i + 1 === 18 ? FASTING_NOTICE : undefined,
 }));

@@ -5,12 +5,15 @@ import { levelProgress } from '../domain/levels';
 import * as Crypto from 'expo-crypto';
 import { AppState as RNAppState } from 'react-native';
 import { Subject } from '../domain/bowl';
-import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordDailyOpen, recordPrayer, sumFor, total } from '../domain/points';
+import * as Ch from '../domain/challengeState';
+import { monthKey } from '../domain/dates';
+import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordChallengeAbandon, recordChallengeSuccess, recordDailyOpen, recordPrayer, sumFor, total } from '../domain/points';
 import { flamesToday } from '../domain/stats';
 import * as Ops from '../domain/subjects';
 import { fetchRemoteProfile, pushRemoteProfile } from '../lib/profileRemote';
 import { supabase } from '../lib/supabase';
 import { enqueue, flush, pullAll } from '../lib/sync';
+import { loadEntries, saveEntries } from '../storage/challenges';
 import { loadLedger, saveLedger } from '../storage/ledger';
 import { loadSubjects, markPulled, saveSubjects, wasPulled } from '../storage/subjects';
 import {
@@ -42,6 +45,11 @@ interface AppState {
   purgeSubjects: (predicate: (s: Subject) => boolean) => number;
   /** Termine une prière : enregistre la durée et le point (10 maximum par jour). */
   completePrayer: (subjectId: string, seconds: number) => { awarded: boolean; prayerPointsToday: number; reachedTen: boolean };
+  entries: Ch.ChallengeEntry[];
+  /** Tirage du mois (une seule fois par mois). */
+  spinWheel: () => Ch.ChallengeResult;
+  /** Accepter, refuser, réussir ou abandonner un défi, avec les points correspondants. */
+  decideChallenge: (entryId: string, status: Ch.EntryStatus) => Ch.ChallengeResult & { points?: number };
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -55,10 +63,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle');
   const [ledger, setLedger] = useState<Ledger>(EMPTY_LEDGER);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [entries, setEntries] = useState<Ch.ChallengeEntry[]>([]);
   const uid = session?.user.id ?? null;
 
   const sync = useCallback(() => {
-    if (uid) flush(uid, loadSubjects(uid), loadLedger(uid));
+    if (uid) flush(uid, loadSubjects(uid), loadLedger(uid), loadEntries(uid));
   }, [uid]);
 
   // Synchronise au retour au premier plan (ce qui n'a pas pu partir hors ligne).
@@ -84,12 +93,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       setLedger(EMPTY_LEDGER);
       setSubjects([]);
+      setEntries([]);
       setProfileStatus('idle');
       return;
     }
     let cancelled = false;
     setLedger(loadLedger(uid));
     setSubjects(loadSubjects(uid));
+    setEntries(loadEntries(uid));
     if (!wasPulled(uid)) {
       // Premier lancement de ce compte sur cet appareil : on récupère ses données en ligne.
       pullAll().then((remote) => {
@@ -104,15 +115,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         const localLedger = loadLedger(uid);
         const keys = new Set(remote.events.map((e) => e.key));
         const mergedLedger = { events: [...remote.events, ...localLedger.events.filter((e) => !keys.has(e.key))].sort((a, b) => a.at.localeCompare(b.at)) };
+        const entryMap = new Map(remote.entries.map((x) => [x.id, x]));
+        for (const x of loadEntries(uid)) {
+          const r = entryMap.get(x.id);
+          if (!r || r.updatedAt < x.updatedAt) entryMap.set(x.id, x);
+        }
+        const mergedEntries = Array.from(entryMap.values());
         saveSubjects(uid, mergedSubjects);
         saveLedger(uid, mergedLedger);
+        saveEntries(uid, mergedEntries);
         setSubjects(mergedSubjects);
         setLedger(mergedLedger);
+        setEntries(mergedEntries);
         markPulled(uid);
-        flush(uid, mergedSubjects, mergedLedger);
+        flush(uid, mergedSubjects, mergedLedger, mergedEntries);
       });
     } else {
-      flush(uid, loadSubjects(uid), loadLedger(uid));
+      flush(uid, loadSubjects(uid), loadLedger(uid), loadEntries(uid));
     }
     const local = loadProfile(uid);
     if (local) {
@@ -233,6 +252,48 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [uid, sync],
   );
 
+  const spinWheel = useCallback((): Ch.ChallengeResult => {
+    if (!uid) return { ok: false, error: 'not_found' };
+    const now = new Date();
+    const r = Ch.spin(loadEntries(uid), monthKey(now), now, () => Crypto.randomUUID());
+    if (r.ok) {
+      saveEntries(uid, r.entries);
+      setEntries(r.entries);
+      enqueue(uid, { challenges: r.changed.map((e) => e.id) });
+      sync();
+    }
+    return r;
+  }, [uid, sync]);
+
+  const decideChallenge = useCallback(
+    (entryId: string, status: Ch.EntryStatus) => {
+      if (!uid) return { ok: false as const, error: 'not_found' as const };
+      const now = new Date();
+      const r = Ch.setStatus(loadEntries(uid), entryId, status, now);
+      if (!r.ok) return r;
+      saveEntries(uid, r.entries);
+      setEntries(r.entries);
+      enqueue(uid, { challenges: [entryId] });
+      let points: number | undefined;
+      const e = r.changed[0];
+      if (status === 'succeeded' || status === 'abandoned') {
+        const before = loadLedger(uid);
+        const fn = status === 'succeeded' ? recordChallengeSuccess : recordChallengeAbandon;
+        const next = fn(before, e.challengeId, e.month, dayKey(now), now);
+        if (next !== before) {
+          const added = next.events[next.events.length - 1];
+          points = added.amount;
+          saveLedger(uid, next);
+          setLedger(next);
+          enqueue(uid, { events: [added.key] });
+        }
+      }
+      sync();
+      return { ...r, points };
+    },
+    [uid, sync],
+  );
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -256,8 +317,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       applySubjects,
       purgeSubjects,
       completePrayer,
+      entries,
+      spinWheel,
+      decideChallenge,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

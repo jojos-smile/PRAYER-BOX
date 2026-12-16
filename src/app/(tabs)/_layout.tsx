@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarBadge } from '../../components/AvatarBadge';
 import { BowlIcon, CalendarIcon, WheelIcon } from '../../components/TabIcons';
+import { NewMonthBell } from '../../components/NewMonthBell';
 import { WelcomeBanner } from '../../components/WelcomeBanner';
 import { useAppState } from '../../state/AppState';
 import { colors } from '../../theme';
@@ -38,6 +39,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="journee" options={{ title: 'Ma journée', tabBarIcon: ({ color }) => <CalendarIcon color={String(color)} /> }} />
       </Tabs>
       <AvatarBadge bottom={insets.bottom + 4} />
+      <NewMonthBell top={insets.top + 8} />
       <WelcomeBanner firstName={profile.firstName} avatar={profile.avatar} top={insets.top + 8} pointGained={pointGained} />
     </View>
   );

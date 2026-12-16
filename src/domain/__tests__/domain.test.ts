@@ -240,3 +240,45 @@ describe('chronomètre', () => {
     expect(clampPrayerSeconds(45_400)).toBe(45);
   });
 });
+
+import { hasSpun, setStatus, spin, wheelSuccessCount, wheelTargetAngle, ChallengeEntry } from '../challengeState';
+
+describe('défis du mois', () => {
+  const t = new Date(2026, 11, 16);
+  let n = 0;
+  const id = () => `e${n++}`;
+  it('un seul tirage par mois, 2 ou 3 défis', () => {
+    const r = spin([], '2026-12', t, id);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect([2, 3]).toContain(r.changed.length);
+    expect(hasSpun(r.entries, '2026-12')).toBe(true);
+    expect(spin(r.entries, '2026-12', t, id)).toEqual({ ok: false, error: 'already_spun' });
+    expect(spin(r.entries, '2027-01', t, id).ok).toBe(true);
+  });
+  it('transitions : accepter puis terminer ; jamais terminer sans accepter', () => {
+    const r = spin([], '2026-12', t, id);
+    if (!r.ok) throw new Error();
+    const e = r.changed[0];
+    expect(setStatus(r.entries, e.id, 'succeeded', t).ok).toBe(false);
+    const a = setStatus(r.entries, e.id, 'in_progress', t);
+    if (!a.ok) throw new Error();
+    const d = setStatus(a.entries, e.id, 'succeeded', t);
+    expect(d.ok).toBe(true);
+  });
+  it('ne retire pas un défi en cours ou réussi', () => {
+    const entries: ChallengeEntry[] = Array.from({ length: 34 }, (_, i) => ({
+      id: `x${i}`, challengeId: i + 1, month: '2026-01', status: 'succeeded', drawnAt: '', updatedAt: '',
+    }));
+    for (let k = 0; k < 50; k++) {
+      const r = spin(entries, '2026-12', t, id);
+      if (!r.ok) throw new Error();
+      r.changed.forEach((c) => expect(c.challengeId).toBeGreaterThan(34));
+    }
+    expect(wheelSuccessCount(entries)).toBe(34);
+  });
+  it('angle de la roue', () => {
+    expect(wheelTargetAngle(1, 0)).toBe(355);
+    expect(wheelTargetAngle(36, 1)).toBe(360 + 5);
+  });
+});
