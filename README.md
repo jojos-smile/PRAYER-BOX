@@ -40,5 +40,5 @@ npm run typecheck  # vérification TypeScript
 | 1. Accueil, compte et profil | Livré |
 | 2. Bol de prière | Livré |
 | 3. Mes défis | Livré |
-| 4. Ma journée | À venir (règles déjà codées et testées) |
+| 4. Ma journée | Livré |
 | 5. Paramètres, sécurité, publication | À venir |

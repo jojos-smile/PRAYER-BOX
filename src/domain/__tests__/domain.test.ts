@@ -282,3 +282,18 @@ describe('défis du mois', () => {
     expect(wheelTargetAngle(36, 1)).toBe(360 + 5);
   });
 });
+
+import { monthSummary, trackerKey } from '../tracker';
+
+describe('Ma journée : statistiques du mois', () => {
+  it('compte les jours et le pourcentage sur les jours écoulés', () => {
+    const checked = new Set([trackerKey('2026-12-01', 'bible'), trackerKey('2026-12-02', 'bible'), trackerKey('2026-12-02', 'prayer')]);
+    const s = monthSummary(checked, 2026, 12, new Date(2026, 11, 4));
+    const bible = s.find((x) => x.id === 'bible')!;
+    expect(bible.days).toBe(2);
+    expect(bible.elapsed).toBe(4);
+    expect(bible.percent).toBe(50);
+    const past = monthSummary(checked, 2026, 11, new Date(2026, 11, 4));
+    expect(past[0].elapsed).toBe(30);
+  });
+});

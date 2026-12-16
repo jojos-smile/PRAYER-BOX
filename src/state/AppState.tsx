@@ -7,7 +7,8 @@ import { AppState as RNAppState } from 'react-native';
 import { Subject } from '../domain/bowl';
 import * as Ch from '../domain/challengeState';
 import { monthKey } from '../domain/dates';
-import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordChallengeAbandon, recordChallengeSuccess, recordDailyOpen, recordPrayer, sumFor, total } from '../domain/points';
+import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordChallengeAbandon, recordChallengeSuccess, recordDailyOpen, recordPrayer, recordTrackerCheck, sumFor, total } from '../domain/points';
+import { canEditDay, CheckRefusal, trackerKey } from '../domain/tracker';
 import { flamesToday } from '../domain/stats';
 import * as Ops from '../domain/subjects';
 import { fetchRemoteProfile, pushRemoteProfile } from '../lib/profileRemote';
@@ -50,6 +51,9 @@ interface AppState {
   spinWheel: () => Ch.ChallengeResult;
   /** Accepter, refuser, réussir ou abandonner un défi, avec les points correspondants. */
   decideChallenge: (entryId: string, status: Ch.EntryStatus) => Ch.ChallengeResult & { points?: number };
+  /** Croix de « Ma journée » (clés tracker:AAAA-MM-JJ:action). */
+  trackerChecks: Set<string>;
+  toggleTracker: (day: Date, actionId: string) => { ok: true; checked: boolean } | { ok: false; reason: CheckRefusal };
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -294,6 +298,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [uid, sync],
   );
 
+  const toggleTracker = useCallback(
+    (day: Date, actionId: string): { ok: true; checked: boolean } | { ok: false; reason: CheckRefusal } => {
+      const now = new Date();
+      const allowed = canEditDay(day, now);
+      if (!allowed.ok) return allowed;
+      if (!uid) return { ok: false, reason: 'too_old' };
+      const dk = dayKey(day);
+      const key = trackerKey(dk, actionId);
+      const before = loadLedger(uid);
+      const checked = !before.events.some((e) => e.key === key);
+      const next = recordTrackerCheck(before, dk, actionId, checked, now);
+      saveLedger(uid, next);
+      setLedger(next);
+      enqueue(uid, checked ? { events: [key] } : { eventDeletes: [key] });
+      sync();
+      return { ok: true, checked };
+    },
+    [uid, sync],
+  );
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -320,8 +344,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       entries,
       spinWheel,
       decideChallenge,
+      trackerChecks: new Set(ledger.events.filter((e) => e.kind === 'tracker').map((e) => e.key)),
+      toggleTracker,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, toggleTracker],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
