@@ -11,7 +11,10 @@ import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordChallengeAbandon, r
 import { canEditDay, CheckRefusal, trackerKey } from '../domain/tracker';
 import { flamesToday } from '../domain/stats';
 import * as Ops from '../domain/subjects';
-import { fetchRemoteProfile, pushRemoteProfile } from '../lib/profileRemote';
+import { mergeSettings, Settings } from '../domain/settings';
+import { deleteMyAccount, fetchRemoteProfile, fetchRemoteSettings, pushRemoteProfile, pushRemoteSettings } from '../lib/profileRemote';
+import { wipeUser } from '../storage/kv';
+import { hasLocalSettings, isSettingsDirty, loadSettings, saveSettings, setSettingsDirty } from '../storage/settings';
 import { supabase } from '../lib/supabase';
 import { enqueue, flush, pullAll } from '../lib/sync';
 import { loadEntries, saveEntries } from '../storage/challenges';
@@ -53,6 +56,12 @@ interface AppState {
   decideChallenge: (entryId: string, status: Ch.EntryStatus) => Ch.ChallengeResult & { points?: number };
   /** Croix de « Ma journée » (clés tracker:AAAA-MM-JJ:action). */
   trackerChecks: Set<string>;
+  settings: Settings;
+  updateSettings: (patch: Partial<Settings>) => void;
+  /** Supprime définitivement le compte et toutes ses données. */
+  deleteAccount: () => Promise<void>;
+  /** Toutes les données de l'utilisateur, lisibles (export RGPD). */
+  exportData: () => string;
   toggleTracker: (day: Date, actionId: string) => { ok: true; checked: boolean } | { ok: false; reason: CheckRefusal };
 }
 
@@ -68,6 +77,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ledger, setLedger] = useState<Ledger>(EMPTY_LEDGER);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [entries, setEntries] = useState<Ch.ChallengeEntry[]>([]);
+  const [settings, setSettings] = useState<Settings>(mergeSettings(null));
   const uid = session?.user.id ?? null;
 
   const sync = useCallback(() => {
@@ -98,6 +108,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setLedger(EMPTY_LEDGER);
       setSubjects([]);
       setEntries([]);
+      setSettings(mergeSettings(null));
       setProfileStatus('idle');
       return;
     }
@@ -105,6 +116,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setLedger(loadLedger(uid));
     setSubjects(loadSubjects(uid));
     setEntries(loadEntries(uid));
+    setSettings(loadSettings(uid));
+    if (isSettingsDirty(uid)) {
+      pushRemoteSettings(uid, loadSettings(uid)).then(() => setSettingsDirty(uid, false)).catch(() => {});
+    } else if (!hasLocalSettings(uid)) {
+      fetchRemoteSettings(uid)
+        .then((remote) => {
+          if (cancelled || !remote || Object.keys(remote).length === 0 || hasLocalSettings(uid)) return;
+          const merged = mergeSettings(remote);
+          saveSettings(uid, merged);
+          setSettings(merged);
+        })
+        .catch(() => {});
+    }
     if (!wasPulled(uid)) {
       // Premier lancement de ce compte sur cet appareil : on récupère ses données en ligne.
       pullAll().then((remote) => {
@@ -318,6 +342,45 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [uid, sync],
   );
 
+  const updateSettings = useCallback(
+    (patch: Partial<Settings>) => {
+      if (!uid) return;
+      const next = { ...loadSettings(uid), ...patch };
+      saveSettings(uid, next);
+      setSettings(next);
+      setSettingsDirty(uid, true);
+      pushRemoteSettings(uid, next)
+        .then(() => setSettingsDirty(uid, false))
+        .catch(() => {});
+    },
+    [uid],
+  );
+
+  const exportData = useCallback(() => {
+    if (!uid) return '';
+    return JSON.stringify(
+      {
+        application: 'Prière Box',
+        exporteLe: new Date().toISOString(),
+        compte: { email: session?.user.email },
+        profil: loadProfile(uid),
+        preferences: loadSettings(uid),
+        sujets: loadSubjects(uid),
+        points: loadLedger(uid).events,
+        defis: loadEntries(uid),
+      },
+      null,
+      2,
+    );
+  }, [uid, session]);
+
+  const deleteAccount = useCallback(async () => {
+    if (!uid) return;
+    await deleteMyAccount();
+    wipeUser(uid);
+    await supabase.auth.signOut();
+  }, [uid]);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -346,8 +409,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       decideChallenge,
       trackerChecks: new Set(ledger.events.filter((e) => e.kind === 'tracker').map((e) => e.key)),
       toggleTracker,
+      settings,
+      updateSettings,
+      deleteAccount,
+      exportData,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, toggleTracker],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, toggleTracker, settings, updateSettings, deleteAccount, exportData],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

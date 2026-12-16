@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bowl } from '../../components/Bowl';
 import { Button } from '../../components/Button';
-import { StarryBackground } from '../../components/StarryBackground';
+import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { TrashCan } from '../../components/TrashCan';
 import { BOWL_CAPACITY, BOWL_MIN_TO_DRAW, bowlSubjects } from '../../domain/bowl';
 import { useAppState } from '../../state/AppState';
@@ -12,7 +12,7 @@ import { colors, radius } from '../../theme';
 
 /** Onglet « Mes sujets de prière » : le bol, le tirage, les prières exaucées et la corbeille. */
 export default function Sujets() {
-  const { subjects } = useAppState();
+  const { subjects, settings } = useAppState();
   const { width } = useWindowDimensions();
   const inBowl = bowlSubjects(subjects).length;
   const answered = subjects.filter((s) => s.status === 'answered').length;
@@ -34,10 +34,10 @@ export default function Sujets() {
 
   return (
     <View style={styles.root}>
-      <StarryBackground />
+      <AppBackground />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title}>Mes sujets de prière</Text>
+          <Text style={[styles.title, isDarkTop(settings.background) && { color: '#FFFFFF' }]}>Mes sujets de prière</Text>
 
           <View style={styles.stage}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Corbeille, ${trashed} sujet(s)`} onPress={() => router.push('/corbeille')} style={styles.side}>
@@ -45,7 +45,7 @@ export default function Sujets() {
               <Text style={styles.sideLabel}>Corbeille{trashed ? ` (${trashed})` : ''}</Text>
             </Pressable>
 
-            <Bowl count={inBowl} label="SUJETS DE PRIÈRE" width={bowlWidth} pulse={pulse} />
+            <Bowl count={inBowl} label="SUJETS DE PRIÈRE" width={bowlWidth} pulse={pulse} variant={settings.container} />
 
             <Pressable accessibilityRole="button" accessibilityLabel={`Prières exaucées, ${answered}`} onPress={() => router.push('/exauces')} style={styles.side}>
               <Bowl count={answered} label="EXAUCÉES" width={62} glow={answered > 0} />

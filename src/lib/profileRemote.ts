@@ -27,3 +27,20 @@ export async function pushRemoteProfile(uid: string, p: Profile): Promise<void> 
   });
   if (error) throw error;
 }
+
+export async function fetchRemoteSettings(uid: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabase.from('profiles').select('settings').eq('id', uid).maybeSingle<{ settings: Record<string, unknown> }>();
+  if (error) throw error;
+  return data?.settings ?? null;
+}
+
+export async function pushRemoteSettings(uid: string, settings: object): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ settings }).eq('id', uid);
+  if (error) throw error;
+}
+
+/** Supprime définitivement le compte et toutes ses données sur le serveur. */
+export async function deleteMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw error;
+}

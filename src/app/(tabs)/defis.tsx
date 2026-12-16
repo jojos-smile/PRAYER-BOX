@@ -4,7 +4,7 @@ import Animated, { Easing, FadeIn, useSharedValue, withTiming } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components/Button';
 import { Celebration } from '../../components/Celebration';
-import { StarryBackground } from '../../components/StarryBackground';
+import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { Wheel } from '../../components/Wheel';
 import { challengeById, ChallengeEntry, hasSpun, wheelSuccessCount, wheelTargetAngle } from '../../domain/challengeState';
 import { WHEEL_CHALLENGES } from '../../domain/challenges';
@@ -20,7 +20,7 @@ function nextMonthLabel(now: Date) {
 
 /** Onglet « Mes défis » : roue mensuelle et suivi des défis. */
 export default function Defis() {
-  const { entries, spinWheel, decideChallenge } = useAppState();
+  const { entries, spinWheel, decideChallenge, settings } = useAppState();
   const { width } = useWindowDimensions();
   const now = new Date();
   const month = monthKey(now);
@@ -71,10 +71,10 @@ export default function Defis() {
 
   return (
     <View style={styles.root}>
-      <StarryBackground />
+      <AppBackground />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title}>Mes défis</Text>
+          <Text style={[styles.title, isDarkTop(settings.background) && { color: '#FFFFFF' }]}>Mes défis</Text>
 
           <View style={{ alignItems: 'center' }}>
             <Wheel size={wheelSize} rotation={rotation} highlight={highlight} />

@@ -41,4 +41,4 @@ npm run typecheck  # vérification TypeScript
 | 2. Bol de prière | Livré |
 | 3. Mes défis | Livré |
 | 4. Ma journée | Livré |
-| 5. Paramètres, sécurité, publication | À venir |
+| 5. Paramètres, sécurité, publication | Livré (voir PUBLICATION.md) |

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
-import { StarryBackground } from '../../components/StarryBackground';
+import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { AvatarConfig } from '../../domain/avatar';
 import { daysInMonth, dayKey } from '../../domain/dates';
 import { monthHalves, monthSummary, TRACKER_ACTIONS, trackerKey } from '../../domain/tracker';
@@ -12,7 +12,9 @@ import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
 
 const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+// Avatar de JYV : homme, peau marron clair, cheveux courts, petite barbe.
 const JYV_AVATAR: AvatarConfig = { sex: 'homme', skin: 'noire', hair: 'court', hairColor: 'noir', beard: 'courte' };
+const JYV_SKIN = '#9C6644';
 const JYV_MESSAGE =
   'Bonjour à toi,\nBienvenue dans mon suivi. Il s’agit d’un tableau qui peut vous aider à rester focus sur le Seigneur. Vous pouvez l’utiliser au quotidien et suivre votre avancée sans jugement et sans vous mettre la pression. Les oublis peuvent arriver et ce n’est pas grave !\nSoyez bénis dans le Seigneur Jésus. Amen.\nVotre frère JYV';
 const CELL = 36;
@@ -25,7 +27,7 @@ type View3 = { kind: 'years' } | { kind: 'months'; year: number } | { kind: 'tab
 
 /** Onglet « Ma journée » : suivi annuel et mensuel, sans pression. */
 export default function Journee() {
-  const { session, profile, trackerChecks, toggleTracker } = useAppState();
+  const { session, profile, trackerChecks, toggleTracker, settings } = useAppState();
   const uid = session?.user.id ?? 'anon';
   const lastKey = `u:${uid}:journee.v1`;
   const now = new Date();
@@ -59,10 +61,10 @@ export default function Journee() {
 
   return (
     <View style={styles.root}>
-      <StarryBackground />
+      <AppBackground />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.title}>Ma journée</Text>
+          <Text style={[styles.title, isDarkTop(settings.background) && { color: '#FFFFFF' }]}>Ma journée</Text>
 
           {view.kind === 'years' && (
             <>
@@ -199,7 +201,7 @@ export default function Journee() {
         <Animated.View entering={FadeIn.duration(500)} exiting={FadeOut.duration(400)} style={styles.jyvOverlay}>
           <Pressable accessibilityRole="button" accessibilityLabel="Fermer le message" style={styles.jyvCard} onPress={() => setShowJyv(false)}>
             <Animated.View entering={ZoomIn.springify().damping(10).delay(200)}>
-              <Avatar config={JYV_AVATAR} size={84} />
+              <Avatar config={JYV_AVATAR} size={84} skinColor={JYV_SKIN} />
             </Animated.View>
             <Text style={styles.jyvText}>{JYV_MESSAGE}</Text>
             <Text style={styles.small}>Touche pour fermer</Text>

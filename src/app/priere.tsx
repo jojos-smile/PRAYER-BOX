@@ -31,7 +31,7 @@ const ANSWERED_STEPS = [
 
 /** Tirage au sort, chronomètre de prière, prière exaucée ou corbeille. */
 export default function Priere() {
-  const { subjects, applySubjects, completePrayer, profile } = useAppState();
+  const { subjects, applySubjects, completePrayer, profile, settings } = useAppState();
   const { height } = useWindowDimensions();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [phase, setPhase] = useState<Phase>('drawing');
@@ -253,7 +253,7 @@ export default function Priere() {
       {(phase === 'drawing' || phase === 'reveal' || phase === 'leaving' || phase === 'editing') && (
         <View style={styles.bottom} pointerEvents="none">
           <TrashCan size={46} shake={trashShake} />
-          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={170} shaking={phase === 'drawing'} />
+          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={170} shaking={phase === 'drawing'} variant={settings.container} />
           <Bowl count={subjects.filter((s) => s.status === 'answered').length} label="EXAUCÉES" width={64} glow={exitTo === 'answered'} />
         </View>
       )}

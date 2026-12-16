@@ -297,3 +297,32 @@ describe('Ma journée : statistiques du mois', () => {
     expect(past[0].elapsed).toBe(30);
   });
 });
+
+import { addCustomCategory, BACKGROUNDS, clampVolume, MELODIES, mergeSettings, startVolume } from '../settings';
+
+describe('paramètres', () => {
+  it('8 fonds, 7 mélodies, volume de départ bas', () => {
+    expect(BACKGROUNDS).toHaveLength(8);
+    expect(MELODIES).toHaveLength(7);
+    expect(mergeSettings({}).volume).toBeLessThanOrEqual(0.3);
+    expect(startVolume(1)).toBe(0.5);
+    expect(clampVolume(1.7)).toBe(1);
+  });
+  it('catégories personnelles sans doublon', () => {
+    const a = addCustomCategory([], '  Mon quartier ');
+    expect(a).toEqual(['Mon quartier']);
+    expect(addCustomCategory(a, 'mon QUARTIER')).toBe(a);
+  });
+});
+
+import { TUTORIAL_STEPS } from '../tutorial';
+
+describe('tutoriel', () => {
+  it('compte exactement 8 étapes, toutes renseignées', () => {
+    expect(TUTORIAL_STEPS).toHaveLength(8);
+    for (const s of TUTORIAL_STEPS) {
+      expect(s.title.length).toBeGreaterThan(0);
+      expect(s.body.length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -18,7 +18,7 @@ const ease = Easing.inOut(Easing.cubic);
 
 /** « + ÉCRIRE MES SUJETS » : famille → sujet → texte (20 mots) → dépôt animé dans le bol. */
 export default function Ecrire() {
-  const { subjects, applySubjects } = useAppState();
+  const { subjects, applySubjects, settings } = useAppState();
   const [family, setFamily] = useState<Family | 'autres' | null>(null);
   const [catId, setCatId] = useState<string | null>(null);
   const [otherName, setOtherName] = useState('');
@@ -88,6 +88,16 @@ export default function Ecrire() {
       const name = otherName.trim();
       return (
         <Screen title="Autres" onBack={() => setFamily(null)}>
+          {settings.customCategories.length > 0 && (
+            <>
+              <Text style={styles.hint}>Tes catégories personnelles :</Text>
+              <View style={styles.chips}>
+                {settings.customCategories.map((c) => (
+                  <Chip key={c} label={c} selected={false} onPress={() => setCatId(categoryId(OTHER_FAMILY_ID, c))} />
+                ))}
+              </View>
+            </>
+          )}
           <Text style={styles.hint}>Donne un nom à ton sujet (par exemple « Mon quartier »).</Text>
           <TextInput value={otherName} onChangeText={(t) => setOtherName(t.slice(0, 40))} placeholder="Nom du sujet" placeholderTextColor={colors.textMuted} style={styles.input} />
           <Button label="Continuer" disabled={!name} onPress={() => setCatId(categoryId(OTHER_FAMILY_ID, name))} style={{ marginTop: 16 }} />

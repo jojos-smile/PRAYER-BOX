@@ -14,3 +14,10 @@ export function readJSON<T>(key: string, fallback: T): T {
 export function writeJSON<T>(key: string, value: T): void {
   Storage.setItemSync(key, JSON.stringify(value));
 }
+
+/** Efface de l'appareil toutes les données d'un compte (après suppression du compte). */
+export function wipeUser(uid: string): void {
+  for (const k of Storage.getAllKeysSync()) {
+    if (k.startsWith(`u:${uid}:`)) Storage.removeItemSync(k);
+  }
+}

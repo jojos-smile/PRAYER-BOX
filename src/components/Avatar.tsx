@@ -142,8 +142,8 @@ function BeardShape({ cfg, color }: { cfg: AvatarConfig; color: string }) {
 }
 
 /** Avatar de l'utilisateur : tête seule, style moderne et chaleureux. */
-export const Avatar = memo(function Avatar({ config, size = 96 }: { config: AvatarConfig; size?: number }) {
-  const skin = SKINS.find((s) => s.id === config.skin)?.color ?? SKINS[0].color;
+export const Avatar = memo(function Avatar({ config, size = 96, skinColor }: { config: AvatarConfig; size?: number; skinColor?: string }) {
+  const skin = skinColor ?? SKINS.find((s) => s.id === config.skin)?.color ?? SKINS[0].color;
   const hair = HAIR_COLORS.find((h) => h.id === config.hairColor)?.color ?? HAIR_COLORS[0].color;
   const skinShadow = shade(skin, -0.12);
   return (

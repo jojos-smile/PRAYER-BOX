@@ -5,17 +5,9 @@ import { Avatar } from '../components/Avatar';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
-const LATER: { label: string; module: number }[] = [
-  { label: 'Modifier mon fond d’écran', module: 5 },
-  { label: 'Choisir une mélodie', module: 5 },
-  { label: 'Activer ou désactiver la musique', module: 5 },
-  { label: 'Régler le volume', module: 5 },
-  { label: 'Gérer mes données personnelles', module: 5 },
-];
-
 /** Menu personnel ouvert en touchant l'avatar. */
 export default function Menu() {
-  const { profile, points, level, signOut, session } = useAppState();
+  const { profile, points, level, signOut, session, settings, updateSettings } = useAppState();
   if (!profile) return null;
   const pct = Math.round(level.ratio * 100);
 
@@ -44,6 +36,14 @@ export default function Menu() {
 
         <Item label="Modifier mon avatar et mon prénom" onPress={() => router.push('/profil')} />
         <Item label="Consulter mes statistiques" onPress={() => router.push('/statistiques')} />
+        <Item label="Fond d’écran, mélodie et volume" onPress={() => router.push('/parametres')} />
+        <Item
+          label={settings.musicOn ? 'Couper la musique' : 'Activer la musique'}
+          onPress={() => updateSettings({ musicOn: !settings.musicOn })}
+        />
+        <Item label="Paramètres" onPress={() => router.push('/parametres')} />
+        <Item label="Mes données personnelles" onPress={() => router.push('/donnees')} />
+        <Item label="Politique de confidentialité" onPress={() => router.push('/confidentialite')} />
         <Item label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />
         <Item label="Revoir l’animation d’ouverture" onPress={() => router.push('/intro')} />
 
@@ -55,14 +55,6 @@ export default function Menu() {
             router.replace('/');
           }}
         />
-
-        <Text style={styles.section}>Bientôt</Text>
-        {LATER.map((l) => (
-          <View key={l.label} style={[styles.item, styles.itemDisabled]}>
-            <Text style={styles.itemTextDisabled}>{l.label}</Text>
-            <Text style={styles.soon}>Module {l.module}</Text>
-          </View>
-        ))}
 
         <Text style={styles.section}>À propos</Text>
         <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRAYER BOX par JYV · version 1.0.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
@@ -98,9 +90,6 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.beige },
   itemText: { fontSize: 16, color: colors.text },
   chevron: { fontSize: 22, color: colors.gold },
-  itemDisabled: { opacity: 0.55 },
-  itemTextDisabled: { fontSize: 16, color: colors.textMuted },
-  soon: { fontSize: 12, color: colors.sageDark },
   section: { fontSize: 13, fontWeight: '800', color: colors.gold, marginTop: 22, marginBottom: 4, letterSpacing: 1, textTransform: 'uppercase' },
   about: { fontSize: 14, lineHeight: 21, color: colors.textMuted },
   close: { marginTop: 28, alignSelf: 'center', padding: 12 },
