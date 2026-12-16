@@ -2,10 +2,17 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { dayKey } from '../domain/dates';
 import { levelProgress } from '../domain/levels';
-import { bestTotal, Ledger, recordDailyOpen, total } from '../domain/points';
+import * as Crypto from 'expo-crypto';
+import { AppState as RNAppState } from 'react-native';
+import { Subject } from '../domain/bowl';
+import { bestTotal, Ledger, MAX_PRAYER_POINTS_PER_DAY, recordDailyOpen, recordPrayer, sumFor, total } from '../domain/points';
+import { flamesToday } from '../domain/stats';
+import * as Ops from '../domain/subjects';
 import { fetchRemoteProfile, pushRemoteProfile } from '../lib/profileRemote';
 import { supabase } from '../lib/supabase';
+import { enqueue, flush, pullAll } from '../lib/sync';
 import { loadLedger, saveLedger } from '../storage/ledger';
+import { loadSubjects, markPulled, saveSubjects, wasPulled } from '../storage/subjects';
 import {
   Flags, isProfileDirty, loadFlags, loadProfile, Profile, saveFlags, saveProfile, setProfileDirty,
 } from '../storage/profile';
@@ -27,6 +34,14 @@ interface AppState {
   /** Crédite le point de la première ouverture du jour (sans effet si déjà crédité). */
   registerDailyOpen: () => boolean;
   signOut: () => Promise<void>;
+  subjects: Subject[];
+  flames: number;
+  /** Applique une opération sur les sujets, l'enregistre et la synchronise. */
+  applySubjects: (op: (list: Subject[], now: Date) => Ops.Result) => Ops.Result;
+  /** Supprime définitivement les sujets choisis. */
+  purgeSubjects: (predicate: (s: Subject) => boolean) => number;
+  /** Termine une prière : enregistre la durée et le point (10 maximum par jour). */
+  completePrayer: (subjectId: string, seconds: number) => { awarded: boolean; prayerPointsToday: number; reachedTen: boolean };
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -39,7 +54,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle');
   const [ledger, setLedger] = useState<Ledger>(EMPTY_LEDGER);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const uid = session?.user.id ?? null;
+
+  const sync = useCallback(() => {
+    if (uid) flush(uid, loadSubjects(uid), loadLedger(uid));
+  }, [uid]);
+
+  // Synchronise au retour au premier plan (ce qui n'a pas pu partir hors ligne).
+  useEffect(() => {
+    const sub = RNAppState.addEventListener('change', (st) => {
+      if (st === 'active') sync();
+    });
+    return () => sub.remove();
+  }, [sync]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -55,11 +83,37 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!uid) {
       setProfile(null);
       setLedger(EMPTY_LEDGER);
+      setSubjects([]);
       setProfileStatus('idle');
       return;
     }
     let cancelled = false;
     setLedger(loadLedger(uid));
+    setSubjects(loadSubjects(uid));
+    if (!wasPulled(uid)) {
+      // Premier lancement de ce compte sur cet appareil : on récupère ses données en ligne.
+      pullAll().then((remote) => {
+        if (cancelled || !remote) return;
+        const localSubjects = loadSubjects(uid);
+        const byId = new Map(remote.subjects.map((x) => [x.id, x]));
+        for (const x of localSubjects) {
+          const r = byId.get(x.id);
+          if (!r || r.updatedAt < x.updatedAt) byId.set(x.id, x);
+        }
+        const mergedSubjects = Array.from(byId.values());
+        const localLedger = loadLedger(uid);
+        const keys = new Set(remote.events.map((e) => e.key));
+        const mergedLedger = { events: [...remote.events, ...localLedger.events.filter((e) => !keys.has(e.key))].sort((a, b) => a.at.localeCompare(b.at)) };
+        saveSubjects(uid, mergedSubjects);
+        saveLedger(uid, mergedLedger);
+        setSubjects(mergedSubjects);
+        setLedger(mergedLedger);
+        markPulled(uid);
+        flush(uid, mergedSubjects, mergedLedger);
+      });
+    } else {
+      flush(uid, loadSubjects(uid), loadLedger(uid));
+    }
     const local = loadProfile(uid);
     if (local) {
       setProfile(local);
@@ -120,8 +174,64 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (next === current) return false;
     saveLedger(uid, next);
     setLedger(next);
+    enqueue(uid, { events: [next.events[next.events.length - 1].key] });
+    sync();
     return true;
-  }, [uid]);
+  }, [uid, sync]);
+
+  const applySubjects = useCallback(
+    (op: (list: Subject[], now: Date) => Ops.Result): Ops.Result => {
+      if (!uid) return { ok: false, error: 'not_found' };
+      const r = op(loadSubjects(uid), new Date());
+      if (r.ok) {
+        saveSubjects(uid, r.subjects);
+        setSubjects(r.subjects);
+        enqueue(uid, { subjects: [r.subject.id] });
+        sync();
+      }
+      return r;
+    },
+    [uid, sync],
+  );
+
+  const purgeSubjects = useCallback(
+    (predicate: (s: Subject) => boolean) => {
+      if (!uid) return 0;
+      const { subjects: next, removed } = Ops.purge(loadSubjects(uid), predicate);
+      saveSubjects(uid, next);
+      setSubjects(next);
+      enqueue(uid, { subjectDeletes: removed });
+      sync();
+      return removed.length;
+    },
+    [uid, sync],
+  );
+
+  const completePrayer = useCallback(
+    (subjectId: string, seconds: number) => {
+      if (!uid) return { awarded: false, prayerPointsToday: 0, reachedTen: false };
+      const now = new Date();
+      const day = dayKey(now);
+      const prayerId = Crypto.randomUUID();
+      const r = Ops.addPrayer(loadSubjects(uid), subjectId, prayerId, seconds, now);
+      if (r.ok) {
+        saveSubjects(uid, r.subjects);
+        setSubjects(r.subjects);
+        enqueue(uid, { subjects: [subjectId] });
+      }
+      const before = loadLedger(uid);
+      const { ledger: next, awarded } = recordPrayer(before, day, prayerId, now);
+      if (awarded) {
+        saveLedger(uid, next);
+        setLedger(next);
+        enqueue(uid, { events: [`prayer:${prayerId}`] });
+      }
+      sync();
+      const prayerPointsToday = sumFor(next, 'prayer', day);
+      return { awarded, prayerPointsToday, reachedTen: awarded && prayerPointsToday === MAX_PRAYER_POINTS_PER_DAY };
+    },
+    [uid, sync],
+  );
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -141,8 +251,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updateFlags,
       registerDailyOpen,
       signOut,
+      subjects,
+      flames: flamesToday(ledger, dayKey(new Date())),
+      applySubjects,
+      purgeSubjects,
+      completePrayer,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

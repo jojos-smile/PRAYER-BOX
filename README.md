@@ -38,7 +38,7 @@ npm run typecheck  # vérification TypeScript
 | Module | État |
 | --- | --- |
 | 1. Accueil, compte et profil | Livré |
-| 2. Bol de prière | À venir |
+| 2. Bol de prière | Livré |
 | 3. Mes défis | À venir (règles déjà codées et testées) |
 | 4. Ma journée | À venir (règles déjà codées et testées) |
 | 5. Paramètres, sécurité, publication | À venir |

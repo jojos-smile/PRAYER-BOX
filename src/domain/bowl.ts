@@ -3,14 +3,27 @@ export const BOWL_CAPACITY = 40;
 
 export type SubjectStatus = 'library' | 'bowl' | 'answered' | 'trash';
 
+export interface PrayerRecord {
+  id: string;
+  at: string; // ISO, fin de la prière
+  seconds: number; // temps réellement prié (120 maximum)
+}
+
 export interface Subject {
   id: string;
   categoryId: string;
   text: string;
   status: SubjectStatus;
+  /** Statut avant la corbeille, pour pouvoir restaurer. */
+  previousStatus?: Exclude<SubjectStatus, 'trash'>;
   createdAt: string; // ISO
-  /** Jours (clés AAAA-MM-JJ) et heures des tirages, du plus ancien au plus récent. */
+  updatedAt: string; // ISO
+  /** Dates et heures des tirages, du plus ancien au plus récent. */
   draws: string[]; // ISO
+  prayers: PrayerRecord[];
+  answeredAt?: string;
+  testimony?: string;
+  trashedAt?: string;
 }
 
 export function bowlSubjects(all: Subject[]): Subject[] {
@@ -58,4 +71,17 @@ export function drawSubject(
     if (r < 0) return candidates[i];
   }
   return candidates[candidates.length - 1];
+}
+
+export const PRAYER_SECONDS = 120;
+
+/** Durée enregistrée d'une prière : entre 0 et 2 minutes. */
+export function clampPrayerSeconds(elapsedMs: number): number {
+  return Math.max(0, Math.min(PRAYER_SECONDS, Math.round(elapsedMs / 1000)));
+}
+
+/** Format MM:SS du chronomètre. */
+export function formatClock(secondsLeft: number): string {
+  const s = Math.max(0, Math.ceil(secondsLeft));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }

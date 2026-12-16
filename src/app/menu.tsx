@@ -10,7 +10,6 @@ const LATER: { label: string; module: number }[] = [
   { label: 'Choisir une mélodie', module: 5 },
   { label: 'Activer ou désactiver la musique', module: 5 },
   { label: 'Régler le volume', module: 5 },
-  { label: 'Consulter mes statistiques', module: 2 },
   { label: 'Gérer mes données personnelles', module: 5 },
 ];
 
@@ -44,6 +43,7 @@ export default function Menu() {
         </View>
 
         <Item label="Modifier mon avatar et mon prénom" onPress={() => router.push('/profil')} />
+        <Item label="Consulter mes statistiques" onPress={() => router.push('/statistiques')} />
         <Item label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />
         <Item label="Revoir l’animation d’ouverture" onPress={() => router.push('/intro')} />
 

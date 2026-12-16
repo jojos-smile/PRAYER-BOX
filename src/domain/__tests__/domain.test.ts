@@ -14,7 +14,7 @@ const now = new Date(2026, 11, 14, 10, 0);
 const empty: Ledger = { events: [] };
 
 function subj(id: string, draws: string[] = [], status: Subject['status'] = 'bowl'): Subject {
-  return { id, categoryId: 'foi', text: 'x', status, createdAt: now.toISOString(), draws };
+  return { id, categoryId: 'spirituel/Foi', text: 'x', status, createdAt: now.toISOString(), updatedAt: now.toISOString(), draws, prayers: [] };
 }
 const toDay = (iso: string) => dayKey(new Date(iso));
 
@@ -168,5 +168,75 @@ describe('compte', () => {
   });
   it('traduit les erreurs', () => {
     expect(authErrorMessage('Invalid login credentials')).toBe('E-mail ou mot de passe incorrect.');
+  });
+});
+
+import {
+  addPrayer, createSubject, editText, markAnswered, moveToTrash, purge, restoreFromTrash,
+} from '../subjects';
+import { computeStats } from '../stats';
+import { clampPrayerSeconds, formatClock } from '../bowl';
+
+describe('sujets : cycle de vie', () => {
+  const t = new Date(2026, 11, 16, 9, 0);
+  it('crée, refuse 21 mots, bloque le 41e sans rien supprimer', () => {
+    let list: Subject[] = [];
+    expect(createSubject(list, 'x', 'c', Array(21).fill('a').join(' '), true, t).ok).toBe(false);
+    for (let i = 0; i < 40; i++) {
+      const r = createSubject(list, `s${i}`, 'c', 'Prier pour ma famille', true, t);
+      if (!r.ok) throw new Error('inattendu');
+      list = r.subjects;
+    }
+    const full = createSubject(list, 's40', 'c', 'Encore un', true, t);
+    expect(full).toEqual({ ok: false, error: 'bowl_full' });
+    expect(list).toHaveLength(40);
+    const lib = createSubject(list, 'lib', 'c', 'Dans la bibliothèque', false, t);
+    expect(lib.ok && lib.subject.status).toBe('library');
+  });
+  it('modifie le texte sans perdre catégorie ni historique', () => {
+    let r = createSubject([], 'a', 'famille/Père', 'Mon père', true, t);
+    if (!r.ok) throw new Error();
+    r = addPrayer(r.subjects, 'a', 'p1', 90, t);
+    if (!r.ok) throw new Error();
+    r = editText(r.subjects, 'a', 'Le salut de mon père', t);
+    expect(r.ok && r.subject.categoryId).toBe('famille/Père');
+    expect(r.ok && r.subject.prayers).toHaveLength(1);
+  });
+  it('corbeille puis restauration au même endroit', () => {
+    let r = createSubject([], 'a', 'c', 'Sujet', true, t);
+    if (!r.ok) throw new Error();
+    r = moveToTrash(r.subjects, 'a', t);
+    expect(r.ok && r.subject.status).toBe('trash');
+    if (!r.ok) throw new Error();
+    r = restoreFromTrash(r.subjects, 'a', t);
+    expect(r.ok && r.subject.status).toBe('bowl');
+  });
+  it('exaucé puis tout effacer', () => {
+    let r = createSubject([], 'a', 'c', 'Sujet', true, t);
+    if (!r.ok) throw new Error();
+    r = markAnswered(r.subjects, 'a', t);
+    if (!r.ok) throw new Error();
+    const p = purge(r.subjects, (s) => s.status === 'answered');
+    expect(p.removed).toEqual(['a']);
+    expect(p.subjects).toHaveLength(0);
+  });
+  it('statistiques', () => {
+    let r = createSubject([], 'a', 'c', 'Sujet', true, t);
+    if (!r.ok) throw new Error();
+    r = addPrayer(r.subjects, 'a', 'p1', 120, t);
+    if (!r.ok) throw new Error();
+    const st = computeStats(r.subjects, { events: [] }, dayKey(t), toDay);
+    expect(st.prayersTotal).toBe(1);
+    expect(st.prayersToday).toBe(1);
+  });
+});
+
+describe('chronomètre', () => {
+  it('02:00 maximum, format MM:SS', () => {
+    expect(formatClock(120)).toBe('02:00');
+    expect(formatClock(59.2)).toBe('01:00');
+    expect(formatClock(-3)).toBe('00:00');
+    expect(clampPrayerSeconds(500_000)).toBe(120);
+    expect(clampPrayerSeconds(45_400)).toBe(45);
   });
 });

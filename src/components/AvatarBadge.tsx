@@ -6,8 +6,8 @@ import { Avatar } from './Avatar';
 import { FlameIcon } from './TabIcons';
 
 /** Avatar toujours visible en bas à gauche : points, niveau, accès au menu personnel. */
-export function AvatarBadge({ bottom, flames = 0 }: { bottom: number; flames?: number }) {
-  const { profile, points, level } = useAppState();
+export function AvatarBadge({ bottom }: { bottom: number }) {
+  const { profile, points, level, flames } = useAppState();
   if (!profile) return null;
   return (
     <Pressable
