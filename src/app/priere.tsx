@@ -115,7 +115,7 @@ export default function Priere() {
       setPhase('ten');
       return;
     }
-    setNote(res.awarded ? '+1 point. Amen !' : 'Prière enregistrée. Les 10 points de prière du jour sont déjà atteints.');
+    setNote(res.awarded ? '+1 point. Amen !' : 'Prière enregistrée. Les 9 points de prière du jour sont déjà atteints.');
     fold('bowl', () => router.back());
   };
 
@@ -253,7 +253,7 @@ export default function Priere() {
       {(phase === 'drawing' || phase === 'reveal' || phase === 'leaving' || phase === 'editing') && (
         <View style={styles.bottom} pointerEvents="none">
           <TrashCan size={46} shake={trashShake} />
-          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={170} shaking={phase === 'drawing'} variant={settings.container} />
+          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={170} shaking={phase === 'drawing'} variant={settings.container} color={settings.containerColor} />
           <Bowl count={subjects.filter((s) => s.status === 'answered').length} label="EXAUCÉES" width={64} glow={exitTo === 'answered'} />
         </View>
       )}
@@ -262,7 +262,7 @@ export default function Priere() {
 
       {phase === 'ten' && profile && (
         <Celebration
-          steps={[{ title: 'BRAVO ! FÉLICITATIONS !', text: "Tu as pris le temps de prier au moins 10 fois aujourd'hui. Continue à chercher le Seigneur et à marcher avec Lui." }]}
+          steps={[{ title: 'BRAVO ! FÉLICITATIONS !', text: "Tu as pris le temps de prier au moins 9 fois aujourd'hui. Continue à chercher le Seigneur et à marcher avec Lui." }]}
           durationMs={15000}
           onDone={() => router.back()}
         >
@@ -270,8 +270,8 @@ export default function Priere() {
             <Animated.View entering={ZoomIn.springify()}>
               <Avatar config={profile.avatar} size={96} />
             </Animated.View>
-            {Array.from({ length: 10 }, (_, k) => {
-              const a = (k / 10) * Math.PI * 2;
+            {Array.from({ length: 9 }, (_, k) => {
+              const a = (k / 9) * Math.PI * 2;
               return (
                 <Animated.View key={k} entering={ZoomIn.delay(200 + k * 150)} style={[styles.flame, { left: 70 + Math.cos(a) * 82, top: 70 + Math.sin(a) * 82 }]}>
                   <FlameIcon size={26} />

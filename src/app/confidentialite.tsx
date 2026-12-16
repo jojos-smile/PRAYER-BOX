@@ -3,7 +3,7 @@ import { PageScreen } from '../components/PageScreen';
 import { colors } from '../theme';
 
 export const PRIVACY_SECTIONS: [string, string][] = [
-  ['Qui sommes-nous ?', 'Prière Box (PRAYER BOX par JYV) est une application chrétienne d’accompagnement de la vie de prière. Le responsable du traitement est l’éditeur de l’application, JYV.'],
+  ['Qui sommes-nous ?', 'Prière Box (PRIÈRE BOX par JYV) est une application chrétienne d’accompagnement de la vie de prière. Le responsable du traitement est l’éditeur de l’application, JYV.'],
   ['Données collectées', 'Ton adresse e-mail (pour ton compte), ton prénom et ton avatar, tes sujets de prière, tes prières exaucées et témoignages, tes points, tes défis, ton suivi quotidien et tes réglages. Aucune donnée de localisation, aucun contact, aucune publicité.'],
   ['Pourquoi ?', 'Uniquement pour faire fonctionner l’application et sauvegarder tes données d’un téléphone à l’autre. Tes données ne sont jamais vendues, ni partagées, ni utilisées pour du profilage.'],
   ['Base légale', 'Ton consentement, donné à la création du compte, et l’exécution du service que tu demandes.'],

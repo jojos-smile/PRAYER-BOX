@@ -1,6 +1,7 @@
 import { CHALLENGES, Challenge, drawMonthlyChallenges } from './challenges';
 
-export type EntryStatus = 'drawn' | 'in_progress' | 'succeeded' | 'abandoned' | 'refused';
+/** expired : défi accepté mais pas terminé avant la fin du mois (classé avec les abandonnés, sans perte ni gain de points). */
+export type EntryStatus = 'drawn' | 'in_progress' | 'succeeded' | 'abandoned' | 'refused' | 'expired';
 
 /** Un défi tiré pour un mois donné. */
 export interface ChallengeEntry {
@@ -35,11 +36,51 @@ export function spin(entries: ChallengeEntry[], month: string, now: Date, newId:
 
 const ALLOWED: Record<EntryStatus, EntryStatus[]> = {
   drawn: ['in_progress', 'refused'],
-  in_progress: ['succeeded', 'abandoned'],
+  in_progress: ['succeeded', 'abandoned', 'expired'],
   succeeded: [],
   abandoned: [],
   refused: [],
+  expired: [],
 };
+
+/** Délai minimum entre l'acceptation d'un défi et le bouton « DÉFI TERMINÉ ». */
+export const MIN_HOURS_BEFORE_FINISH = 6;
+
+/** Un défi peut être terminé 6 h après son acceptation, et seulement pendant son mois. */
+export function finishAvailability(e: ChallengeEntry, now: Date, currentMonth: string): { ok: true } | { ok: false; reason: 'wait'; minutesLeft: number } | { ok: false; reason: 'month_over' } {
+  if (e.month !== currentMonth) return { ok: false, reason: 'month_over' };
+  const start = new Date(e.decidedAt ?? e.drawnAt).getTime();
+  const left = start + MIN_HOURS_BEFORE_FINISH * 3600_000 - now.getTime();
+  if (left > 0) return { ok: false, reason: 'wait', minutesLeft: Math.ceil(left / 60_000) };
+  return { ok: true };
+}
+
+/**
+ * Nouveau mois : les défis acceptés et non terminés d'un mois passé deviennent « expirés »
+ * (classés avec les abandonnés, sans perte ni gain de points) ; les défis tirés mais jamais
+ * acceptés sont simplement refusés.
+ */
+export function expirePastMonths(entries: ChallengeEntry[], currentMonth: string, now: Date): { entries: ChallengeEntry[]; changed: ChallengeEntry[]; expired: number } {
+  const at = now.toISOString();
+  const changed: ChallengeEntry[] = [];
+  let expired = 0;
+  const list = entries.map((e) => {
+    if (e.month >= currentMonth) return e;
+    if (e.status === 'in_progress') {
+      expired++;
+      const n: ChallengeEntry = { ...e, status: 'expired', completedAt: at, updatedAt: at };
+      changed.push(n);
+      return n;
+    }
+    if (e.status === 'drawn') {
+      const n: ChallengeEntry = { ...e, status: 'refused', decidedAt: at, updatedAt: at };
+      changed.push(n);
+      return n;
+    }
+    return e;
+  });
+  return { entries: changed.length ? list : entries, changed, expired };
+}
 
 /**
  * Change le statut d'un défi :

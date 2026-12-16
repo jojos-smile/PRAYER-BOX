@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { Button } from '../../components/Button';
 import { Celebration } from '../../components/Celebration';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { Wheel } from '../../components/Wheel';
-import { challengeById, ChallengeEntry, hasSpun, wheelSuccessCount, wheelTargetAngle } from '../../domain/challengeState';
+import { challengeById, ChallengeEntry, finishAvailability, hasSpun, wheelSuccessCount, wheelTargetAngle } from '../../domain/challengeState';
 import { WHEEL_CHALLENGES } from '../../domain/challenges';
 import { monthKey } from '../../domain/dates';
 import { useAppState } from '../../state/AppState';
@@ -20,9 +21,14 @@ function nextMonthLabel(now: Date) {
 
 /** Onglet « Mes défis » : roue mensuelle et suivi des défis. */
 export default function Defis() {
-  const { entries, spinWheel, decideChallenge, settings } = useAppState();
+  const { entries, spinWheel, decideChallenge, expireChallenges, settings } = useAppState();
   const { width } = useWindowDimensions();
-  const now = new Date();
+  // Horloge rafraîchie chaque minute (compte à rebours des 6 h, changement de mois).
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
   const month = monthKey(now);
   const spun = hasSpun(entries, month);
   const rotation = useSharedValue(0);
@@ -35,7 +41,14 @@ export default function Defis() {
   const drawn = entries.filter((e) => e.status === 'drawn');
   const inProgress = entries.filter((e) => e.status === 'in_progress');
   const succeeded = entries.filter((e) => e.status === 'succeeded');
-  const abandoned = entries.filter((e) => e.status === 'abandoned');
+  const abandoned = entries.filter((e) => e.status === 'abandoned' || e.status === 'expired');
+
+  // Nouveau mois : les défis non terminés du mois passé sont classés, sans perte ni gain de points.
+  useFocusEffect(
+    useCallback(() => {
+      if (expireChallenges() > 0) setMessage('Dommage, mais n’abandonnez pas !');
+    }, [expireChallenges]),
+  );
   const wheelSize = Math.min(width - 48, 320);
 
   const onSpin = () => {
@@ -53,6 +66,7 @@ export default function Defis() {
   };
 
   const finish = (e: ChallengeEntry) => {
+    if (!finishAvailability(e, new Date(), monthKey(new Date())).ok) return;
     const r = decideChallenge(e.id, 'succeeded');
     if (!r.ok) return;
     const bonus = !!challengeById(e.challengeId)?.bonus;
@@ -115,10 +129,13 @@ export default function Defis() {
                   </View>
                 </>
               ) : (
-                <View style={styles.row}>
-                  <Button label="DÉFI TERMINÉ" onPress={() => finish(e)} style={{ flex: 1, marginRight: 8 }} />
-                  <Button label="ABANDONNER" variant="ghost" onPress={() => setConfirmAbandon(e.id)} style={{ flex: 1 }} />
-                </View>
+                <>
+                  <View style={styles.row}>
+                    <Button label="DÉFI TERMINÉ" disabled={!finishAvailability(e, now, monthKey(now)).ok} onPress={() => finish(e)} style={{ flex: 1, marginRight: 8 }} />
+                    <Button label="ABANDONNER" variant="ghost" onPress={() => setConfirmAbandon(e.id)} style={{ flex: 1 }} />
+                  </View>
+                  <FinishHint entry={e} now={now} />
+                </>
               )}
             </ChallengeCard>
           ))}
@@ -160,6 +177,15 @@ function ChallengeCard({ entry, children }: { entry: ChallengeEntry; children: R
   );
 }
 
+function FinishHint({ entry, now }: { entry: ChallengeEntry; now: Date }) {
+  const a = finishAvailability(entry, now, monthKey(now));
+  if (a.ok) return <Text style={styles.small}>À accomplir avant la fin du mois.</Text>;
+  if (a.reason === 'month_over') return null;
+  const h = Math.floor(a.minutesLeft / 60);
+  const m = a.minutesLeft % 60;
+  return <Text style={styles.small}>Tu pourras valider ce défi dans {h > 0 ? `${h} h ` : ''}{m} min (6 h après l’avoir accepté), avant la fin du mois.</Text>;
+}
+
 function MiniRow({ entry }: { entry: ChallengeEntry }) {
   const c = challengeById(entry.challengeId);
   const date = entry.completedAt ? new Date(entry.completedAt).toLocaleDateString('fr-FR') : '';
@@ -169,7 +195,7 @@ function MiniRow({ entry }: { entry: ChallengeEntry }) {
         {c?.bonus ? '✨ ' : `${c?.id}. `}
         {c?.title}
       </Text>
-      <Text style={styles.miniDate}>{date}</Text>
+      <Text style={styles.miniDate}>{entry.status === 'expired' ? `Non accompli · ${date}` : date}</Text>
     </View>
   );
 }

@@ -31,12 +31,13 @@ describe('sujets : limite de 20 mots', () => {
   });
 });
 
-describe('bol : 5 à 40 sujets', () => {
-  it('tirage activé à partir de 5', () => {
-    expect(canDraw([1, 2, 3, 4].map((i) => subj(String(i))))).toBe(false);
-    expect(canDraw([1, 2, 3, 4, 5].map((i) => subj(String(i))))).toBe(true);
+describe('bol : 2 à 70 sujets', () => {
+  it('tirage activé à partir de 2', () => {
+    expect(BOWL_CAPACITY).toBe(70);
+    expect(canDraw([subj('1')])).toBe(false);
+    expect(canDraw([subj('1'), subj('2')])).toBe(true);
   });
-  it('ajout bloqué à 40, sans compter exaucés et corbeille', () => {
+  it('ajout bloqué à 70, sans compter exaucés et corbeille', () => {
     const full = Array.from({ length: BOWL_CAPACITY }, (_, i) => subj(String(i)));
     expect(canAddToBowl(full)).toBe(false);
     expect(canAddToBowl([...full.slice(1), subj('a', [], 'answered')])).toBe(true);
@@ -67,12 +68,12 @@ describe('points', () => {
     l = recordDailyOpen(l, '2026-12-15', now);
     expect(total(l)).toBe(2);
   });
-  it('10 points de prière maximum par jour', () => {
+  it('9 points de prière maximum par jour, même après 70 prières', () => {
     let l = empty;
-    for (let i = 0; i < 12; i++) l = recordPrayer(l, '2026-12-14', `p${i}`, now).ledger;
-    expect(total(l)).toBe(10);
+    for (let i = 0; i < 70; i++) l = recordPrayer(l, '2026-12-14', `p${i}`, now).ledger;
+    expect(total(l)).toBe(9);
     l = recordPrayer(l, '2026-12-15', 'p99', now).ledger;
-    expect(total(l)).toBe(11);
+    expect(total(l)).toBe(10);
   });
   it('une même prière ne compte qu\'une fois', () => {
     let l = recordPrayer(empty, '2026-12-14', 'p1', now).ledger;
@@ -179,17 +180,17 @@ import { clampPrayerSeconds, formatClock } from '../bowl';
 
 describe('sujets : cycle de vie', () => {
   const t = new Date(2026, 11, 16, 9, 0);
-  it('crée, refuse 21 mots, bloque le 41e sans rien supprimer', () => {
+  it('crée, refuse 21 mots, bloque le 71e sans rien supprimer', () => {
     let list: Subject[] = [];
     expect(createSubject(list, 'x', 'c', Array(21).fill('a').join(' '), true, t).ok).toBe(false);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 70; i++) {
       const r = createSubject(list, `s${i}`, 'c', 'Prier pour ma famille', true, t);
       if (!r.ok) throw new Error('inattendu');
       list = r.subjects;
     }
-    const full = createSubject(list, 's40', 'c', 'Encore un', true, t);
+    const full = createSubject(list, 's70', 'c', 'Encore un', true, t);
     expect(full).toEqual({ ok: false, error: 'bowl_full' });
-    expect(list).toHaveLength(40);
+    expect(list).toHaveLength(70);
     const lib = createSubject(list, 'lib', 'c', 'Dans la bibliothèque', false, t);
     expect(lib.ok && lib.subject.status).toBe('library');
   });
@@ -298,12 +299,15 @@ describe('Ma journée : statistiques du mois', () => {
   });
 });
 
-import { addCustomCategory, BACKGROUNDS, clampVolume, MELODIES, mergeSettings, startVolume } from '../settings';
+import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, mergeSettings, startVolume } from '../settings';
 
 describe('paramètres', () => {
-  it('8 fonds, 7 mélodies, volume de départ bas', () => {
-    expect(BACKGROUNDS).toHaveLength(8);
-    expect(MELODIES).toHaveLength(7);
+  it('12 fonds, 12 mélodies, 10 contenants, 7 couleurs, volume de départ bas', () => {
+    expect(BACKGROUNDS).toHaveLength(12);
+    expect(MELODIES).toHaveLength(12);
+    expect(CONTAINERS).toHaveLength(10);
+    expect(CONTAINER_COLORS).toHaveLength(7);
+    expect(mergeSettings({ container: 'inconnu' as never, melody: 'x' as never }).container).toBe('bol');
     expect(mergeSettings({}).volume).toBeLessThanOrEqual(0.3);
     expect(startVolume(1)).toBe(0.5);
     expect(clampVolume(1.7)).toBe(1);
@@ -324,5 +328,54 @@ describe('tutoriel', () => {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.body.length).toBeGreaterThan(0);
     }
+  });
+});
+
+import { expirePastMonths, finishAvailability, setStatus as setChallengeStatus } from '../challengeState';
+import { FAMILIES, familyOf } from '../categories';
+
+describe('défis : 6 h et fin de mois', () => {
+  const base = { id: 'e1', challengeId: 3, month: '2026-12', status: 'in_progress' as const, drawnAt: '2026-12-10T08:00:00.000Z', decidedAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' };
+  it('« DÉFI TERMINÉ » seulement 6 h après l’acceptation', () => {
+    const a = finishAvailability(base, new Date('2026-12-10T13:30:00.000Z'), '2026-12');
+    expect(a).toEqual({ ok: false, reason: 'wait', minutesLeft: 30 });
+    expect(finishAvailability(base, new Date('2026-12-10T14:00:00.000Z'), '2026-12').ok).toBe(true);
+  });
+  it('plus possible le mois suivant', () => {
+    expect(finishAvailability(base, new Date('2027-01-02T10:00:00.000Z'), '2027-01')).toEqual({ ok: false, reason: 'month_over' });
+  });
+  it('nouveau mois : en cours → non accompli, tiré → refusé, réussi inchangé', () => {
+    const list = [base, { ...base, id: 'e2', status: 'drawn' as const }, { ...base, id: 'e3', status: 'succeeded' as const }, { ...base, id: 'e4', month: '2027-01' }];
+    const r = expirePastMonths(list, '2027-01', new Date('2027-01-01T09:00:00.000Z'));
+    expect(r.expired).toBe(1);
+    expect(r.entries.map((e) => e.status)).toEqual(['expired', 'refused', 'succeeded', 'in_progress']);
+    expect(setChallengeStatus(r.entries, 'e1', 'succeeded', new Date()).ok).toBe(false);
+  });
+});
+
+describe('catégories', () => {
+  it('Évangélisation remplace Église et évangélisation, anciens sujets reconnus', () => {
+    expect(FAMILIES.some((f) => f.id === 'eglise')).toBe(false);
+    expect(FAMILIES.find((f) => f.id === 'evangelisation')?.topics).toHaveLength(7);
+    expect(familyOf('eglise/Conducteurs')?.id).toBe('evangelisation');
+    expect(FAMILIES.find((f) => f.id === 'spirituel')?.topics).toContain('Réseau');
+  });
+});
+
+import { canResetStats } from '../stats';
+
+describe('effacer mes statistiques', () => {
+  it('une fois toutes les 24 h', () => {
+    const at = '2026-12-16T10:00:00.000Z';
+    expect(canResetStats(undefined, new Date()).ok).toBe(true);
+    expect(canResetStats(at, new Date('2026-12-17T09:00:00.000Z'))).toEqual({ ok: false, hoursLeft: 1 });
+    expect(canResetStats(at, new Date('2026-12-17T10:00:00.000Z')).ok).toBe(true);
+  });
+  it('les compteurs repartent de zéro, les points du registre restent intacts', () => {
+    let l = recordPrayer(empty, '2026-12-14', 'p1', new Date('2026-12-14T08:00:00.000Z')).ledger;
+    l = recordPrayer(l, '2026-12-16', 'p2', new Date('2026-12-16T12:00:00.000Z')).ledger;
+    const st = computeStats([], l, '2026-12-16', (iso) => iso.slice(0, 10), '2026-12-16T10:00:00.000Z');
+    expect(st.points).toBe(1);
+    expect(total(l)).toBe(2);
   });
 });

@@ -6,7 +6,7 @@ export interface Level {
 }
 
 /**
- * Les 16 niveaux de PRAYER BOX. Chaque niveau va de `min` (inclus)
+ * Les 16 niveaux de PRIÈRE BOX. Chaque niveau va de `min` (inclus)
  * au `min` du niveau suivant (exclu). Le niveau 16 est ouvert.
  */
 export const LEVELS: readonly Level[] = [

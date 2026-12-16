@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
+import { DoveTitle } from '../../components/DoveTitle';
+import { StarCross } from '../../components/StarCross';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { AvatarConfig } from '../../domain/avatar';
 import { daysInMonth, dayKey } from '../../domain/dates';
@@ -37,6 +39,7 @@ export default function Journee() {
   });
   const [showJyv, setShowJyv] = useState(!jyvShownThisSession);
   const [notice, setNotice] = useState<string | null>(null);
+  const [justChecked, setJustChecked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!showJyv) return;
@@ -55,6 +58,7 @@ export default function Journee() {
 
   const onCell = (year: number, month: number, d: number, actionId: string) => {
     const r = toggleTracker(new Date(year, month - 1, d), actionId);
+    if (r.ok) setJustChecked(r.checked ? trackerKey(dayKey(new Date(year, month - 1, d)), actionId) : null);
     if (r.ok) setNotice(null);
     else setNotice(r.reason === 'future' ? 'Les jours à venir ne peuvent pas encore être cochés.' : 'Tu peux cocher aujourd’hui et hier seulement (48 heures). Ce jour est trop ancien.');
   };
@@ -151,11 +155,7 @@ export default function Journee() {
                                   onPress={() => onCell(view.year, view.month, d, a.id)}
                                   style={[styles.cell, on && styles.cellOn, future && styles.cellFuture]}
                                 >
-                                  {on && (
-                                    <Animated.Text entering={ZoomIn.duration(180)} style={styles.cross}>
-                                      ✕
-                                    </Animated.Text>
-                                  )}
+                                  {on && <StarCross color={GOLD_CROSS} burst={justChecked === key} />}
                                 </Pressable>
                               );
                             })}
@@ -173,10 +173,19 @@ export default function Journee() {
               </Text>
 
               <View style={styles.legend}>
-                <Text style={styles.legendTitle}>BAPTÊME :</Text>
-                <Text style={styles.legendText}>1. Nouvelle naissance : repentance (confesser, renoncer et réparer si possible, pardonner).</Text>
-                <Text style={styles.legendText}>2. Baptême d’eau par immersion totale.</Text>
-                <Text style={styles.legendText}>3. Baptême du Saint-Esprit (manifestation directe par le parler en langues).</Text>
+                <DoveTitle text="NOUVELLE NAISSANCE" />
+                <Text style={styles.legendText}>
+                  <Text style={styles.legendStrong}>1. La repentance : </Text>
+                  c’est réaliser qu’on a péché contre Dieu, juste et saint. Se détourner de cette ancienne façon de vivre pour se tourner vers Dieu (confesser, renoncer, réparer si possible, pardonner).
+                </Text>
+                <Text style={styles.legendText}>
+                  <Text style={styles.legendStrong}>2. Baptême d’eau par immersion totale : </Text>
+                  on meurt avec Christ dans le baptême d’eau et on ressuscite avec Christ. Là, on est lavé de ses péchés, on est ouvert à Dieu.
+                </Text>
+                <Text style={styles.legendText}>
+                  <Text style={styles.legendStrong}>3. Baptême du Saint-Esprit : </Text>
+                  manifestation directe par le parler en langues.
+                </Text>
               </View>
 
               <Text style={styles.section}>Mon mois en résumé</Text>
@@ -231,21 +240,22 @@ const styles = StyleSheet.create({
   tileText: { fontSize: 16, fontWeight: '800', color: colors.text },
   monthTitle: { fontSize: 20, fontWeight: '800', color: colors.text, marginTop: 4, marginBottom: 8 },
   notice: { fontSize: 14, color: colors.danger, marginBottom: 8 },
-  tableWrap: { marginTop: 10, marginBottom: 6 },
+  tableWrap: { marginTop: 12, marginBottom: 6, backgroundColor: '#EEF0F3', borderRadius: radius.lg, padding: 10, borderWidth: 1, borderColor: '#DDE1E6', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   half: { fontSize: 13, fontWeight: '800', color: colors.sageDark, marginBottom: 6 },
-  labelCell: { width: 112, height: CELL, justifyContent: 'center', paddingRight: 6, borderBottomWidth: 1, borderBottomColor: colors.beige },
+  labelCell: { width: 112, height: CELL, justifyContent: 'center', paddingRight: 6, borderBottomWidth: 1, borderBottomColor: '#DDE1E6' },
   labelText: { fontSize: 11.5, color: colors.text, fontWeight: '600' },
   headCell: { height: 28, borderBottomWidth: 0 },
-  cell: { width: CELL, height: CELL, borderWidth: 1, borderColor: colors.beigeDark, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, marginLeft: -1, marginTop: -1 },
+  cell: { width: CELL, height: CELL, borderWidth: 1, borderColor: '#D3D7DD', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, marginLeft: -1, marginTop: -1 },
   cellOn: { backgroundColor: '#FFF6D6' },
-  cellFuture: { backgroundColor: '#F4F4F4' },
+  cellFuture: { backgroundColor: '#E4E7EB' },
   cross: { fontSize: 20, fontWeight: '900', color: GOLD_CROSS },
   today: { backgroundColor: colors.gold, borderRadius: 8 },
   dayNum: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   hint: { fontSize: 13, lineHeight: 19, color: colors.textMuted, marginTop: 10 },
   legend: { marginTop: 18, backgroundColor: colors.beige, borderRadius: radius.lg, padding: 16, borderLeftWidth: 4, borderLeftColor: colors.gold },
   legendTitle: { fontSize: 14, fontWeight: '900', color: colors.text, marginBottom: 6 },
-  legendText: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 2 },
+  legendText: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 6 },
+  legendStrong: { fontWeight: '800' },
   section: { fontSize: 13, fontWeight: '900', color: colors.gold, marginTop: 24, marginBottom: 10, letterSpacing: 1, textTransform: 'uppercase' },
   statRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   statLabel: { width: 130, fontSize: 13, color: colors.text },

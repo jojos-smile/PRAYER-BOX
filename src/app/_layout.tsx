@@ -25,7 +25,8 @@ export default function RootLayout() {
         <NotificationSync />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
-          <Stack.Screen name="menu" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          {/* Le menu est un écran normal (pas une fenêtre modale) : les pages ouvertes depuis lui s'affichent bien par-dessus. */}
+          <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
         </Stack>
       </MusicProvider>
     </AppStateProvider>

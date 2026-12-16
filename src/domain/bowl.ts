@@ -1,5 +1,5 @@
-export const BOWL_MIN_TO_DRAW = 5;
-export const BOWL_CAPACITY = 40;
+export const BOWL_MIN_TO_DRAW = 2;
+export const BOWL_CAPACITY = 70;
 
 export type SubjectStatus = 'library' | 'bowl' | 'answered' | 'trash';
 

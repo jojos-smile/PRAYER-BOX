@@ -1,4 +1,4 @@
-# PRAYER BOX par JYV
+# PRIÈRE BOX par JYV
 
 Application mobile chrétienne (iOS et Android) construite avec Expo (React Native) et TypeScript.
 

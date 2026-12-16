@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { AvatarConfig, HAIR_COLORS, SKINS } from '../domain/avatar';
+import { AvatarConfig, eyeColorOf, HAIR_COLORS, SKINS } from '../domain/avatar';
 
 function shade(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -145,6 +145,7 @@ function BeardShape({ cfg, color }: { cfg: AvatarConfig; color: string }) {
 export const Avatar = memo(function Avatar({ config, size = 96, skinColor }: { config: AvatarConfig; size?: number; skinColor?: string }) {
   const skin = skinColor ?? SKINS.find((s) => s.id === config.skin)?.color ?? SKINS[0].color;
   const hair = HAIR_COLORS.find((h) => h.id === config.hairColor)?.color ?? HAIR_COLORS[0].color;
+  const eyes = eyeColorOf(config);
   const skinShadow = shade(skin, -0.12);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
@@ -156,8 +157,12 @@ export const Avatar = memo(function Avatar({ config, size = 96, skinColor }: { c
       <HairFront cfg={config} color={hair} />
       <Path d="M37 46 C39 44 43 44 45 46" stroke={hair} strokeWidth={1.6} fill="none" strokeLinecap="round" />
       <Path d="M55 46 C57 44 61 44 63 46" stroke={hair} strokeWidth={1.6} fill="none" strokeLinecap="round" />
-      <Ellipse cx={41} cy={52} rx={2.6} ry={3.2} fill="#2B2B2B" />
-      <Ellipse cx={59} cy={52} rx={2.6} ry={3.2} fill="#2B2B2B" />
+      <Ellipse cx={41} cy={52} rx={3.4} ry={3.6} fill="#FFFFFF" />
+      <Ellipse cx={59} cy={52} rx={3.4} ry={3.6} fill="#FFFFFF" />
+      <Ellipse cx={41} cy={52} rx={2.6} ry={3.2} fill={eyes} />
+      <Ellipse cx={59} cy={52} rx={2.6} ry={3.2} fill={eyes} />
+      <Circle cx={41} cy={52.3} r={1.2} fill="#141414" />
+      <Circle cx={59} cy={52.3} r={1.2} fill="#141414" />
       <Circle cx={42} cy={51} r={0.9} fill="#FFFFFF" />
       <Circle cx={60} cy={51} r={0.9} fill="#FFFFFF" />
       <Ellipse cx={35} cy={62} rx={4} ry={2.4} fill="#E88B7A" opacity={0.35} />

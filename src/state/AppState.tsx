@@ -54,6 +54,8 @@ interface AppState {
   spinWheel: () => Ch.ChallengeResult;
   /** Accepter, refuser, réussir ou abandonner un défi, avec les points correspondants. */
   decideChallenge: (entryId: string, status: Ch.EntryStatus) => Ch.ChallengeResult & { points?: number };
+  /** Classe les défis d'un mois passé non terminés ; renvoie le nombre de défis expirés. */
+  expireChallenges: () => number;
   /** Croix de « Ma journée » (clés tracker:AAAA-MM-JJ:action). */
   trackerChecks: Set<string>;
   settings: Settings;
@@ -322,6 +324,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [uid, sync],
   );
 
+  const expireChallenges = useCallback((): number => {
+    if (!uid) return 0;
+    const now = new Date();
+    const r = Ch.expirePastMonths(loadEntries(uid), monthKey(now), now);
+    if (r.changed.length === 0) return 0;
+    saveEntries(uid, r.entries);
+    setEntries(r.entries);
+    enqueue(uid, { challenges: r.changed.map((e) => e.id) });
+    sync();
+    return r.expired;
+  }, [uid, sync]);
+
   const toggleTracker = useCallback(
     (day: Date, actionId: string): { ok: true; checked: boolean } | { ok: false; reason: CheckRefusal } => {
       const now = new Date();
@@ -407,6 +421,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       entries,
       spinWheel,
       decideChallenge,
+      expireChallenges,
       trackerChecks: new Set(ledger.events.filter((e) => e.kind === 'tracker').map((e) => e.key)),
       toggleTracker,
       settings,
@@ -414,7 +429,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       exportData,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, toggleTracker, settings, updateSettings, deleteAccount, exportData],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, expireChallenges, toggleTracker, settings, updateSettings, deleteAccount, exportData],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

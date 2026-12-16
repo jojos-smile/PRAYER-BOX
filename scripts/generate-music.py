@@ -1,4 +1,4 @@
-"""Génère 7 mélodies instrumentales originales (synthèse), en boucles sans couture."""
+"""Génère 12 mélodies instrumentales originales (synthèse), en boucles sans couture."""
 import numpy as np, subprocess, sys, os
 SR = 32000
 rng = np.random.default_rng(7)
@@ -23,6 +23,17 @@ def tone(freq, dur, kind='piano', vel=0.6):
     elif kind == 'bell':
         y = np.sin(2*np.pi*freq*t + 2.0*np.exp(-t*2)*np.sin(2*np.pi*freq*3.5*t)) * np.exp(-t*0.8)
         att = np.minimum(1, t/0.004)
+    elif kind == 'flute':
+        vib = 1 + 0.006*np.sin(2*np.pi*5*t)
+        ph = 2*np.pi*freq*np.cumsum(vib)/SR
+        y = np.sin(ph) + 0.18*np.sin(2*ph) + 0.05*np.sin(3*ph) + 0.03*rng.standard_normal(n)*np.exp(-t*8)
+        att = np.minimum(1, t/0.08) * np.minimum(1, np.maximum(0, (dur - t))/0.15)
+    elif kind == 'organ':
+        y = sum(a*np.sin(2*np.pi*freq*h*t) for h, a in [(0.5, .5), (1, 1), (2, .5), (3, .2), (4, .15)]) / 2.4
+        att = np.minimum(1, t/0.12) * np.minimum(1, np.maximum(0, (dur - t))/0.4)
+    elif kind == 'strings':
+        y = sum(np.sin(2*np.pi*freq*d*t*(1+0.003*np.sin(2*np.pi*5.5*t+p)) + p) * a for d, a, p in [(1, 1, 0), (1.004, .7, 1.3), (0.996, .7, 2.1), (2, .3, .4), (3, .12, .9)]) / 2.8
+        att = np.minimum(1, t/(dur*0.3)) * np.minimum(1, np.maximum(0, (dur - t))/(dur*0.3))
     elif kind == 'pad':
         y = sum(np.sin(2*np.pi*freq*d*t + p) for d, p in [(1, 0), (1.003, 1.0), (0.997, 2.0), (2.0, 0.5)]) / 3.5
         att = np.minimum(1, t/(dur*0.35)) * np.minimum(1, (dur - t)/(dur*0.35))
@@ -142,13 +153,67 @@ def meditative():
         tr.add(t0, tone(midi(n), 4, 'bell', .07))
     return reverb(tr.loop(), .6)
 
+def orgue():
+    L = 44.0; tr = Track(L)
+    prog = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]]
+    for k, t0 in enumerate(np.arange(0, L, 5.5)):
+        for n in prog[k % 4]: tr.add(t0, tone(midi(n), 6.2, 'organ', .1))
+    return reverb(tr.loop(), .55)
+
+def flute():
+    beat = 60/66; bars = 10; tr = Track(bars*4*beat)
+    melody = [[72, 74, 76, 79], [77, 76, 74, 72], [69, 72, 74, 76], [74, 72, 71, 67]]
+    prog = [[48, 55, 64], [53, 57, 65], [45, 52, 60], [43, 50, 59]]
+    for b in range(bars):
+        t0 = b*4*beat
+        for n in prog[b % 4]: tr.add(t0, tone(midi(n), 4*beat+1, 'pad', .09))
+        for k, n in enumerate(melody[b % 4]):
+            if (b + k) % 5 == 4: continue
+            tr.add(t0 + k*beat, tone(midi(n), beat*1.1, 'flute', .2))
+    return reverb(tr.loop(), .45)
+
+def boite_musique():
+    beat = 60/90; bars = 12; tr = Track(bars*3*beat)
+    tune = [[84, 88, 91], [86, 89, 93], [83, 86, 91], [84, 88, 96]]
+    for b in range(bars):
+        t0 = b*3*beat
+        tr.add(t0, tone(midi(tune[b % 4][0]-24), 3, 'bell', .08))
+        for k, n in enumerate(tune[b % 4]):
+            tr.add(t0 + k*beat, tone(midi(n), 3, 'bell', .07))
+    return reverb(tr.loop(), .45)
+
+def cordes():
+    L = 48.0; tr = Track(L)
+    prog = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]]
+    for k, t0 in enumerate(np.arange(0, L, 12)):
+        for n in prog[k % 4]: tr.add(t0, tone(midi(n), 13, 'strings', .12))
+        for j, n in enumerate([prog[k % 4][3]+12, prog[k % 4][2]+12]):
+            tr.add(t0 + 2 + j*5, tone(midi(n), 5.5, 'strings', .1))
+    return reverb(tr.loop(), .5)
+
+def louange():
+    beat = 60/76; bars = 12; tr = Track(bars*4*beat)
+    prog = [[43, 50, 55, 59, 62, 67], [36, 48, 52, 55, 60, 64], [40, 47, 52, 55, 59, 64], [38, 50, 54, 57, 62, 66]]  # G C Em D
+    for b in range(bars):
+        ch = prog[b % 4]; t0 = b*4*beat
+        for k, pos in enumerate([0, 2]):
+            for j, n in enumerate(ch):
+                tr.add(t0 + pos*beat + j*0.015, tone(midi(n), 3, 'guitar', .08))
+        tr.add(t0 + beat, tone(midi(ch[-1]+12), 3, 'piano', .16))
+        tr.add(t0 + 3*beat, tone(midi(ch[-2]+12), 3, 'piano', .14))
+    return reverb(tr.loop(), .3)
+
 TRACKS = {
     '1-piano-doux': piano_doux, '2-piano-celeste': piano_celeste, '3-harpe': harpe,
     '4-piano-pluie': piano_pluie, '5-acoustique': acoustique, '6-nature-oiseaux': nature, '7-meditation': meditative,
+    '8-orgue-doux': orgue, '9-flute-paisible': flute, '10-boite-a-musique': boite_musique,
+    '11-cordes-douces': cordes, '12-louange-guitare-piano': louange,
 }
 os.makedirs(OUT, exist_ok=True)
 for name, fn in TRACKS.items():
-    y = fn(); y = y / (np.max(np.abs(y)) + 1e-9) * 0.6
+    y = fn(); y = y - np.mean(y)
+    y = y / (np.sqrt(np.mean(y**2)) + 1e-9) * 0.2      # niveau moyen identique pour toutes (≈ -14 dB)
+    y = np.tanh(y * 1.1) / np.tanh(1.1)                # crêtes adoucies, jamais de saturation
     pcm = (y*32767).astype('<i2').tobytes()
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'aac', '-b:a', '80k', f'{OUT}/{name}.m4a'], input=pcm, check=True)
     print(name, round(len(y)/SR, 1), 's')

@@ -1,6 +1,6 @@
 export const DAILY_OPEN_POINTS = 1;
 export const PRAYER_POINT = 1;
-export const MAX_PRAYER_POINTS_PER_DAY = 10;
+export const MAX_PRAYER_POINTS_PER_DAY = 9;
 export const CHALLENGE_SUCCESS_POINTS = 10;
 /** Pénalité selon le rang de l'abandon dans le mois : 1er 0, 2e -5, 3e et suivants -2. */
 export function abandonPenalty(rankInMonth: number): number {

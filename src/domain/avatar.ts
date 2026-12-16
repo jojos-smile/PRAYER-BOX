@@ -4,6 +4,7 @@ export type HairColor = 'noir' | 'brun' | 'chatain' | 'blond';
 export type MaleHair = 'court' | 'degrade' | 'afro' | 'boucle' | 'raie' | 'rase';
 export type FemaleHair = 'crepus' | 'boucle' | 'lisse' | 'attache' | 'court' | 'long' | 'tresses';
 export type Beard = 'aucune' | 'courte' | 'bouc' | 'pleine';
+export type EyeColor = 'marron' | 'noisette' | 'noir' | 'bleu' | 'vert' | 'gris';
 
 export interface AvatarConfig {
   sex: Sex;
@@ -11,6 +12,21 @@ export interface AvatarConfig {
   hair: MaleHair | FemaleHair;
   hairColor: HairColor;
   beard: Beard;
+  /** Facultatif : les avatars créés avant cette option ont les yeux marron. */
+  eyeColor?: EyeColor;
+}
+
+export const EYE_COLORS: { id: EyeColor; label: string; color: string }[] = [
+  { id: 'marron', label: 'Marron', color: '#5A3A22' },
+  { id: 'noisette', label: 'Noisette', color: '#8E6B3A' },
+  { id: 'noir', label: 'Noir', color: '#1E1B18' },
+  { id: 'bleu', label: 'Bleu', color: '#3E7CB1' },
+  { id: 'vert', label: 'Vert', color: '#4E8B57' },
+  { id: 'gris', label: 'Gris', color: '#7D8A94' },
+];
+
+export function eyeColorOf(cfg: AvatarConfig): string {
+  return EYE_COLORS.find((e) => e.id === cfg.eyeColor)?.color ?? EYE_COLORS[0].color;
 }
 
 export const SKINS: { id: Skin; label: string; color: string }[] = [
@@ -58,6 +74,7 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   hair: 'boucle',
   hairColor: 'noir',
   beard: 'aucune',
+  eyeColor: 'marron',
 };
 
 /** Change le sexe en gardant une coiffure valide et sans barbe pour les femmes. */

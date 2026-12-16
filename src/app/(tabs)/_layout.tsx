@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarBadge } from '../../components/AvatarBadge';
-import { BowlIcon, CalendarIcon, WheelIcon } from '../../components/TabIcons';
+import { FireworksCalendarIcon, SpinningWheelIcon, SwayingBowlIcon } from '../../components/AnimatedTabIcons';
 import { NewMonthBell } from '../../components/NewMonthBell';
 import { WelcomeBanner } from '../../components/WelcomeBanner';
 import { useAppState } from '../../state/AppState';
@@ -15,6 +15,9 @@ export default function TabsLayout() {
   const { profile, registerDailyOpen } = useAppState();
   const insets = useSafeAreaInsets();
   const [pointGained, setPointGained] = useState(false);
+  // Compteurs d'appuis : chaque appui sur un onglet relance l'animation de son icône.
+  const [taps, setTaps] = useState({ sujets: 0, defis: 0, journee: 0 });
+  const tap = (k: keyof typeof taps) => ({ tabPress: () => setTaps((t) => ({ ...t, [k]: t[k] + 1 })) });
 
   useEffect(() => {
     setPointGained(registerDailyOpen());
@@ -34,9 +37,9 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: colors.white },
         }}
       >
-        <Tabs.Screen name="sujets" options={{ title: 'Mes sujets', tabBarIcon: ({ color }) => <BowlIcon color={String(color)} /> }} />
-        <Tabs.Screen name="defis" options={{ title: 'Mes défis', tabBarIcon: ({ color }) => <WheelIcon color={String(color)} /> }} />
-        <Tabs.Screen name="journee" options={{ title: 'Ma journée', tabBarIcon: ({ color }) => <CalendarIcon color={String(color)} /> }} />
+        <Tabs.Screen name="sujets" listeners={tap('sujets')} options={{ title: 'Mes sujets', tabBarIcon: ({ color }) => <SwayingBowlIcon color={String(color)} trigger={taps.sujets} /> }} />
+        <Tabs.Screen name="defis" listeners={tap('defis')} options={{ title: 'Mes défis', tabBarIcon: ({ color }) => <SpinningWheelIcon color={String(color)} trigger={taps.defis} /> }} />
+        <Tabs.Screen name="journee" listeners={tap('journee')} options={{ title: 'Ma journée', tabBarIcon: ({ color }) => <FireworksCalendarIcon color={String(color)} trigger={taps.journee} /> }} />
       </Tabs>
       <AvatarBadge bottom={insets.bottom + 4} />
       <NewMonthBell top={insets.top + 8} />

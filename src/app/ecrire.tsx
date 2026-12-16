@@ -52,7 +52,7 @@ export default function Ecrire() {
     if (!catId || !valid || dropping) return;
     const r = applySubjects((list, now) => createSubject(list, Crypto.randomUUID(), catId, text, toBowl, now));
     if (!r.ok) {
-      setError(r.error === 'bowl_full' ? 'Ton bol contient déjà 40 sujets. Garde celui-ci dans ta bibliothèque.' : 'Sujet invalide : 1 à 20 mots.');
+      setError(r.error === 'bowl_full' ? `Ton bol contient déjà ${BOWL_CAPACITY} sujets. Garde celui-ci dans ta bibliothèque.` : 'Sujet invalide : 1 à 20 mots.');
       return;
     }
     if (!toBowl) return router.back();
@@ -140,7 +140,7 @@ export default function Ecrire() {
       {!dropping && (
         <>
           <Button label="Déposer dans mon bol" onPress={() => save(true)} disabled={!valid || bowlFull} style={{ marginTop: 20 }} />
-          {bowlFull && <Text style={styles.hint}>Ton bol est plein (40 sujets) : ce sujet peut aller dans ta bibliothèque.</Text>}
+          {bowlFull && <Text style={styles.hint}>Ton bol est plein ({BOWL_CAPACITY} sujets) : ce sujet peut aller dans ta bibliothèque.</Text>}
           <Button label="Garder dans ma bibliothèque" variant="ghost" onPress={() => save(false)} disabled={!valid} style={{ marginTop: 10 }} />
         </>
       )}

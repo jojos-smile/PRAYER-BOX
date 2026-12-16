@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
+  SharedValue,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -20,9 +21,18 @@ const PAGE_W = 140;
 const PAGE_H = 190;
 const ease = Easing.inOut(Easing.cubic);
 
-/** Animation d'ouverture : étoile, logo, livre qui s'ouvre sur Matthieu 6:33. Montrée à la première ouverture. */
+const RAYS = 40;
+const DURATION_MS = 15000;
+
+/**
+ * Animation d'ouverture (15 s) : la page rebondit 4 s, l'étoile grandit, « PRIÈRE BOX par JYV »
+ * danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière sortent un par un pour
+ * éclairer tout l'écran. Montrée à la première ouverture (et revisible depuis le menu).
+ */
 export default function Intro() {
   const { updateFlags } = useAppState();
+  const { width, height } = useWindowDimensions();
+  const rayLength = Math.hypot(width, height) * 1.1;
 
   const star = useSharedValue(0); // 0 → 1 apparition, 1 → 2 grossissement
   const logo = useSharedValue(0);
@@ -33,6 +43,11 @@ export default function Intro() {
   const light = useSharedValue(0);
   const verse = useSharedValue(0);
   const pulse = useSharedValue(0);
+  const bounce = useSharedValue(0);
+  const danceX = useSharedValue(0);
+  const danceY = useSharedValue(0);
+  const rays = useSharedValue(0); // 0 → 40 : nombre de rayons sortis
+  const glow = useSharedValue(0);
 
   const finish = () => {
     updateFlags({ introSeen: true });
@@ -40,33 +55,43 @@ export default function Intro() {
   };
 
   useEffect(() => {
-    star.value = withDelay(300, withSequence(withTiming(1, { duration: 600 }), withTiming(2, { duration: 1300, easing: ease })));
+    const B = 4000; // la page rebondit d'abord pendant 4 secondes
+    const bounceOut = Easing.out(Easing.quad);
+    const bounceIn = Easing.in(Easing.quad);
+    bounce.value = withRepeat(withSequence(withTiming(1, { duration: 250, easing: bounceOut }), withTiming(0, { duration: 250, easing: bounceIn })), B / 500, false);
+    star.value = withDelay(200, withSequence(withTiming(1, { duration: 600 }), withDelay(B - 800, withTiming(2, { duration: 1300, easing: ease }))));
     pulse.value = withRepeat(withTiming(1, { duration: 1600, easing: ease }), -1, true);
-    logo.value = withDelay(2000, withTiming(1, { duration: 900, easing: ease }));
-    book.value = withDelay(3200, withTiming(1, { duration: 800, easing: ease }));
-    cover.value = withDelay(
-      4000,
-      withSequence(
-        withTiming(180, { duration: 1400, easing: ease }),
-        withDelay(4000, withTiming(158, { duration: 700, easing: ease })), // le livre se referme légèrement
-      ),
-    );
-    sheet1.value = withDelay(4600, withTiming(180, { duration: 1200, easing: ease }));
-    sheet2.value = withDelay(5000, withTiming(180, { duration: 1200, easing: ease }));
-    light.value = withDelay(5600, withTiming(1, { duration: 1200 }));
-    verse.value = withDelay(6000, withTiming(1, { duration: 1400 }));
-    const t = setTimeout(finish, 10800);
+    logo.value = withDelay(B + 1200, withTiming(1, { duration: 900, easing: ease }));
+    // « PRIÈRE BOX par JYV » danse de gauche à droite et de haut en bas.
+    danceX.value = withDelay(B + 1600, withRepeat(withSequence(withTiming(1, { duration: 650, easing: ease }), withTiming(-1, { duration: 650, easing: ease })), -1, true));
+    danceY.value = withDelay(B + 1600, withRepeat(withSequence(withTiming(1, { duration: 420, easing: ease }), withTiming(-1, { duration: 420, easing: ease })), -1, true));
+    book.value = withDelay(B + 2200, withTiming(1, { duration: 800, easing: ease }));
+    cover.value = withDelay(B + 3000, withTiming(180, { duration: 1400, easing: ease }));
+    sheet1.value = withDelay(B + 3600, withTiming(180, { duration: 1200, easing: ease }));
+    sheet2.value = withDelay(B + 4000, withTiming(180, { duration: 1200, easing: ease }));
+    light.value = withDelay(B + 4600, withTiming(1, { duration: 1200 }));
+    verse.value = withDelay(B + 4800, withTiming(1, { duration: 1400 }));
+    // 40 rayons de lumière, un par un (≈ 95 ms chacun), puis tout l'écran s'illumine.
+    rays.value = withDelay(B + 5000, withTiming(RAYS, { duration: 3800, easing: Easing.linear }));
+    glow.value = withDelay(B + 8400, withSequence(withTiming(1, { duration: 1200 }), withTiming(0.6, { duration: 1000 })));
+    const t = setTimeout(finish, DURATION_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -bounce.value * 34 }] }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value * 0.55 }));
   const starStyle = useAnimatedStyle(() => ({
     opacity: interpolate(star.value, [0, 1, 2], [0, 1, 1]) * interpolate(book.value, [0, 1], [1, 0]),
     transform: [{ scale: interpolate(star.value, [0, 1, 2], [0.1, 0.4, 2.2]) * (1 + pulse.value * 0.05) }],
   }));
   const logoStyle = useAnimatedStyle(() => ({
     opacity: logo.value,
-    transform: [{ translateY: interpolate(logo.value, [0, 1], [12, 0]) }],
+    transform: [
+      { translateX: danceX.value * 26 },
+      { translateY: interpolate(logo.value, [0, 1], [12, 0]) + danceY.value * 10 },
+      { rotate: `${danceX.value * 4}deg` },
+    ],
   }));
   const bookStyle = useAnimatedStyle(() => ({
     opacity: book.value,
@@ -97,13 +122,20 @@ export default function Intro() {
   return (
     <View style={styles.root}>
       <StarryBackground shooting={false} />
+      <View pointerEvents="none" style={styles.raysOrigin}>
+        {Array.from({ length: RAYS }, (_, i) => (
+          <Ray key={i} index={i} progress={rays} length={rayLength} />
+        ))}
+      </View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, glowStyle]} />
+      <Animated.View style={[styles.safeWrap, pageStyle]}>
       <SafeAreaView style={styles.safe}>
         <Pressable accessibilityRole="button" onPress={finish} style={styles.skip} hitSlop={12}>
           <Text style={styles.skipText}>Passer</Text>
         </Pressable>
 
         <Animated.View style={[styles.logo, logoStyle]}>
-          <Text style={styles.logoTitle}>PRAYER BOX</Text>
+          <Text style={styles.logoTitle}>PRIÈRE BOX</Text>
           <Text style={styles.logoBy}>par JYV</Text>
         </Animated.View>
 
@@ -133,13 +165,32 @@ export default function Intro() {
           </Animated.View>
         </View>
       </SafeAreaView>
+      </Animated.View>
     </View>
   );
 }
 
+/** Un rayon de lumière qui sort du livre ; il apparaît quand `progress` dépasse son numéro. */
+function Ray({ index, progress, length }: { index: number; progress: SharedValue<number>; length: number }) {
+  // Ordre de sortie dispersé autour du cercle pour un effet plus vivant.
+  const angle = ((index * 137.5) % 360);
+  const style = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, progress.value - index));
+    return {
+      opacity: p * 0.6,
+      transform: [{ rotate: `${angle}deg` }, { translateY: (-length * p) / 2 }, { scaleY: p }],
+    };
+  });
+  return <Animated.View style={[styles.ray, { height: length, top: -length / 2, width: index % 3 === 0 ? 10 : 5, left: index % 3 === 0 ? -5 : -2.5 }, style]} />;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
+  safeWrap: { flex: 1 },
   safe: { flex: 1, alignItems: 'center' },
+  raysOrigin: { position: 'absolute', left: '50%', top: '55%', width: 0, height: 0 },
+  ray: { position: 'absolute', backgroundColor: '#F2CF5B', borderRadius: 6 },
+  glow: { backgroundColor: '#FFF3C4' },
   skip: { alignSelf: 'flex-end', padding: 16 },
   skipText: { color: colors.textMuted, fontSize: 15 },
   logo: { marginTop: 24, alignItems: 'center' },

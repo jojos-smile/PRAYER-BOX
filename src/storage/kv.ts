@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from './kvStore';
 
 /** Lecture / écriture JSON persistantes (SQLite sur l'appareil). */
 export function readJSON<T>(key: string, fallback: T): T {

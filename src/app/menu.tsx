@@ -57,7 +57,7 @@ export default function Menu() {
         />
 
         <Text style={styles.section}>À propos</Text>
-        <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRAYER BOX par JYV · version 1.0.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
+        <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRIÈRE BOX par JYV · version 1.1.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
 
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.close}>
           <Text style={styles.closeText}>Fermer</Text>

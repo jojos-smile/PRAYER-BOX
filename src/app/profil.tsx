@@ -7,7 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import {
-  AvatarConfig, BEARDS, DEFAULT_AVATAR, FEMALE_HAIRS, HAIR_COLORS, MALE_HAIRS, SKINS, isValidAvatar, withSex,
+  AvatarConfig, BEARDS, DEFAULT_AVATAR, EYE_COLORS, FEMALE_HAIRS, HAIR_COLORS, MALE_HAIRS, SKINS, isValidAvatar, withSex,
 } from '../domain/avatar';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
@@ -60,6 +60,13 @@ export default function ProfilScreen() {
           <View style={styles.row}>
             {SKINS.map((s) => (
               <Swatch key={s.id} color={s.color} label={s.label} selected={cfg.skin === s.id} onPress={() => set({ skin: s.id })} />
+            ))}
+          </View>
+
+          <Text style={styles.label}>Couleur des yeux</Text>
+          <View style={styles.row}>
+            {EYE_COLORS.map((e) => (
+              <Swatch key={e.id} color={e.color} label={e.label} selected={(cfg.eyeColor ?? 'marron') === e.id} onPress={() => set({ eyeColor: e.id })} />
             ))}
           </View>
 

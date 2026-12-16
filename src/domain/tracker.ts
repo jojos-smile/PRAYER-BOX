@@ -9,7 +9,7 @@ export const TRACKER_ACTIONS = [
   { id: 'evangelism', label: 'Évangélisation' },
   { id: 'fellowship', label: 'Communion fraternelle' },
   { id: 'fasting', label: 'Jeûne' },
-  { id: 'baptism', label: 'Baptême' },
+  { id: 'baptism', label: 'Nouvelle Naissance' },
 ] as const;
 
 export type TrackerActionId = (typeof TRACKER_ACTIONS)[number]['id'];

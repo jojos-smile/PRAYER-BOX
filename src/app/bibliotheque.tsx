@@ -24,7 +24,7 @@ export default function Bibliotheque() {
             tone: 'gold',
             onPress: (s) => {
               const r = applySubjects((list, now) => moveToBowl(list, s.id, now));
-              setInfo(r.ok ? 'Sujet déposé dans ton bol.' : 'Ton bol contient déjà 40 sujets.');
+              setInfo(r.ok ? 'Sujet déposé dans ton bol.' : 'Ton bol contient déjà 70 sujets.');
             },
           },
           { label: 'Corbeille', onPress: (s) => applySubjects((list, now) => moveToTrash(list, s.id, now)) },

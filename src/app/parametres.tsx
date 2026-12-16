@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { PageScreen } from '../components/PageScreen';
-import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINERS, MELODIES, Settings } from '../domain/settings';
+import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, Settings } from '../domain/settings';
+import { AppBackground } from '../components/AppBackground';
+import { Bowl } from '../components/Bowl';
 import { useMusic } from '../lib/music';
 import { applyNotificationSettings } from '../lib/notifications';
 import { useAppState } from '../state/AppState';
@@ -32,6 +34,9 @@ export default function Parametres() {
   return (
     <PageScreen title="Paramètres" subtitle="Personnalise Prière Box à ton goût.">
       <Section title="Fond d’écran" />
+      <View style={styles.preview}>
+        <AppBackground size={{ width: 140, height: 280 }} />
+      </View>
       <View style={styles.chips}>
         {BACKGROUNDS.map((b) => (
           <Chip key={b.id} label={b.label} selected={settings.background === b.id} onPress={() => updateSettings({ background: b.id })} />
@@ -39,10 +44,25 @@ export default function Parametres() {
       </View>
 
       <Section title="Contenant des prières" />
+      <View style={styles.bowlPreview}>
+        <Bowl count={8} label="SUJETS" width={180} variant={settings.container} color={settings.containerColor} />
+      </View>
       <View style={styles.chips}>
         {CONTAINERS.map((c) => (
           <Chip key={c.id} label={c.label} selected={settings.container === c.id} onPress={() => updateSettings({ container: c.id })} />
         ))}
+      </View>
+      <Text style={styles.sub}>Couleur</Text>
+      <View style={styles.swatches}>
+        {CONTAINER_COLORS.map((c) => {
+          const on = settings.containerColor === c.id;
+          return (
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={c.label} accessibilityState={{ selected: on }} onPress={() => updateSettings({ containerColor: c.id })} style={styles.swatchWrap}>
+              <View style={[styles.swatch, { backgroundColor: c.fill, borderColor: on ? colors.gold : c.edge, borderWidth: on ? 3 : 1.5 }]} />
+              <Text style={styles.swatchLabel}>{c.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <Section title="Musique" />
@@ -151,6 +171,13 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 const styles = StyleSheet.create({
   section: { fontSize: 13, fontWeight: '800', color: colors.gold, marginTop: 24, marginBottom: 8, letterSpacing: 1, textTransform: 'uppercase' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  preview: { width: 140, height: 280, alignSelf: 'center', borderRadius: radius.lg, overflow: 'hidden', borderWidth: 2, borderColor: colors.beigeDark, marginBottom: 10, backgroundColor: colors.white },
+  bowlPreview: { alignItems: 'center', marginBottom: 10 },
+  sub: { fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 8, marginBottom: 6 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap' },
+  swatchWrap: { alignItems: 'center', width: 64, marginBottom: 8 },
+  swatch: { width: 36, height: 36, borderRadius: 18 },
+  swatchLabel: { fontSize: 11, color: colors.textMuted, marginTop: 4, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.beige },
   rowLabel: { fontSize: 16, color: colors.text, flexShrink: 1 },
   volume: { flexDirection: 'row', alignItems: 'center' },

@@ -15,6 +15,7 @@ export const FAMILIES: readonly Family[] = [
       'Discernement', 'Dons spirituels', 'Baptême', 'Nouvelle naissance', 'Protection de Dieu', 'Mensonge du diable',
       'Fidélité', 'Fidélité dans les petites choses', "Prier pour la soif de l'Éternel", 'Prier pour achever la course',
       'Prier pour être focalisé sur Dieu et sa Parole', 'Accepter la volonté de Dieu', 'Révélation de la Parole', 'Consolider sa foi',
+      'Conducteurs', 'Réseau', "Unité dans l'Église",
     ],
   },
   {
@@ -27,22 +28,31 @@ export const FAMILIES: readonly Family[] = [
   },
   {
     id: 'sante', label: 'Santé et bien-être', icon: '🌿',
-    topics: ['Santé', 'Santé mentale', 'Santé physique', 'Maladie', 'Hospitalisation', 'Guérison', 'Consolation', 'Paix', 'Sommeil', 'Peur et détresse', 'Temps difficile'],
+    topics: [
+      'Santé', 'Santé mentale', 'Santé physique', 'Maladie', 'Hospitalisation', 'Guérison', 'Consolation', 'Paix', 'Sommeil', 'Peur et détresse', 'Temps difficile',
+      "Guérison de l'anxiété", 'Dépression', 'Stabilité émotionnelle', 'Paix intérieure', 'La gestion du temps', 'Équilibre travail / repos', 'Santé de ma famille', 'Santé des proches',
+    ],
   },
   {
     id: 'pro', label: 'Vie professionnelle et matérielle', icon: '💼',
     topics: ['Travail', "Recherche d'emploi", 'Examens', 'Appartement / Maison', 'Dettes', 'Soucis financiers', 'Titre de séjour', 'Déplacement', 'Voyage', 'Échec', 'Soucis de la vie', 'Bénédiction'],
   },
   {
-    id: 'eglise', label: 'Église et évangélisation', icon: '⛪',
+    id: 'evangelisation', label: 'Évangélisation', icon: '📣',
     topics: [
-      'Conducteurs', 'Saints et serviteurs de Dieu', "Unité dans l'Église", 'Fellowship', 'Évangélisation', 'La moisson', 'Autorités',
-      'Pays', 'Ceux qui sont affligés', 'Les SDF', 'La famine', 'Les agressions physiques', 'Communion fraternelle',
+      'Évangélisation des rues', 'Les ouvriers de la moisson', 'La moisson', 'Prier pour les autorités', "L'État du pays",
+      'Rencontrer une personne de paix', 'Nouvelle naissance',
     ],
   },
   {
     id: 'caractere', label: 'Caractère et restauration', icon: '🌱',
-    topics: ['Fortification', 'Changement', 'Colère', 'Hypocrisie', 'Mensonge', 'Impudicité', 'Peur', 'Miséricorde de Dieu', 'Restauration', 'Repentance', 'Pardon'],
+    topics: [
+      'La maîtrise de soi', 'La maîtrise de la langue', 'Colère', 'Fortification', 'Changement', 'Peur', 'La fidélité dans les petites choses',
+      'Hypocrisie', 'Restauration', 'La jalousie', 'Manque de douceur', "L'humilité", 'Transformation du caractère',
+      'Guérison des blessures du passé', 'Guérison du rejet / abandon', "Restauration de l'estime de soi", 'Restauration spirituelle',
+      "Restauration de l'identité", "Libération de l'amertume", "Renouvellement de l'intelligence",
+      'Mensonge', 'Impudicité', 'Miséricorde de Dieu', 'Repentance', 'Pardon',
+    ],
   },
   {
     id: 'reconnaissance', label: 'Reconnaissance', icon: '🙌',
@@ -57,8 +67,13 @@ export function categoryId(familyId: string, topic: string): string {
   return `${familyId}/${topic}`;
 }
 
+/** Anciennes familles renommées : les sujets déjà écrits gardent une famille reconnue. */
+const LEGACY_FAMILIES: Record<string, string> = { eglise: 'evangelisation' };
+
 export function familyOf(catId: string): Family | undefined {
-  return FAMILIES.find((f) => catId.startsWith(`${f.id}/`));
+  const fam = catId.slice(0, Math.max(0, catId.indexOf('/')));
+  const id = LEGACY_FAMILIES[fam] ?? fam;
+  return FAMILIES.find((f) => f.id === id);
 }
 
 export function categoryLabel(catId: string): string {
