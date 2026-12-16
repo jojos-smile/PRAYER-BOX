@@ -1,11 +1,26 @@
 import { Redirect } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
 import { useAppState } from '../state/AppState';
+import { colors } from '../theme';
 
-/** Aiguillage du premier lancement : ouverture → attention → présentation → profil → application. */
+/**
+ * Aiguillage : ouverture → attention → présentation → compte (obligatoire) → profil → application.
+ */
 export default function Gate() {
-  const { flags, profile } = useAppState();
+  const { authReady, session, flags, profile, profileStatus } = useAppState();
   if (!flags.introSeen) return <Redirect href="/intro" />;
   if (!flags.warningAccepted) return <Redirect href="/attention" />;
-  if (!profile) return <Redirect href={flags.featuresSeen ? '/profil' : '/presentation'} />;
+  if (!authReady) return <Loading />;
+  if (!session) return <Redirect href={flags.featuresSeen ? '/compte' : '/presentation'} />;
+  if (profileStatus !== 'ready') return <Loading />;
+  if (!profile) return <Redirect href="/profil" />;
   return <Redirect href="/sujets" />;
+}
+
+function Loading() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}>
+      <ActivityIndicator color={colors.gold} />
+    </View>
+  );
 }

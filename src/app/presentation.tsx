@@ -37,7 +37,7 @@ export default function Presentation() {
   const next = () => {
     if (!last) return setI(i + 1);
     updateFlags({ featuresSeen: true });
-    router.replace('/profil');
+    router.replace('/');
   };
 
   return (
@@ -56,7 +56,7 @@ export default function Presentation() {
             <View key={k} style={[styles.dot, k === i && styles.dotActive]} />
           ))}
         </View>
-        <Button label={last ? 'Créer mon avatar' : 'Suivant'} onPress={next} style={styles.button} />
+        <Button label={last ? 'Commencer' : 'Suivant'} onPress={next} style={styles.button} />
       </SafeAreaView>
     </View>
   );

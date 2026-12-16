@@ -12,12 +12,11 @@ const LATER: { label: string; module: number }[] = [
   { label: 'Régler le volume', module: 5 },
   { label: 'Consulter mes statistiques', module: 2 },
   { label: 'Gérer mes données personnelles', module: 5 },
-  { label: 'Se déconnecter', module: 5 },
 ];
 
 /** Menu personnel ouvert en touchant l'avatar. */
 export default function Menu() {
-  const { profile, points, level } = useAppState();
+  const { profile, points, level, signOut, session } = useAppState();
   if (!profile) return null;
   const pct = Math.round(level.ratio * 100);
 
@@ -48,6 +47,15 @@ export default function Menu() {
         <Item label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />
         <Item label="Revoir l’animation d’ouverture" onPress={() => router.push('/intro')} />
 
+        <Item
+          label="Se déconnecter"
+          onPress={async () => {
+            await signOut();
+            router.dismissAll();
+            router.replace('/');
+          }}
+        />
+
         <Text style={styles.section}>Bientôt</Text>
         {LATER.map((l) => (
           <View key={l.label} style={[styles.item, styles.itemDisabled]}>
@@ -57,7 +65,7 @@ export default function Menu() {
         ))}
 
         <Text style={styles.section}>À propos</Text>
-        <Text style={styles.about}>PRAYER BOX par JYV · version 1.0.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
+        <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRAYER BOX par JYV · version 1.0.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
 
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.close}>
           <Text style={styles.closeText}>Fermer</Text>

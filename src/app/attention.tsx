@@ -12,13 +12,13 @@ export const WARNING_TEXT =
 /** Page d'attention : montrée une fois après l'animation, puis consultable depuis le menu. */
 export default function Attention() {
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const { updateFlags, profile } = useAppState();
+  const { updateFlags } = useAppState();
   const fromMenu = from === 'menu';
 
   const onContinue = () => {
     if (fromMenu) return router.back();
     updateFlags({ warningAccepted: true });
-    router.replace(profile ? '/' : '/presentation');
+    router.replace('/');
   };
 
   return (

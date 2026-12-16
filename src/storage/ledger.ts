@@ -1,7 +1,7 @@
 import { Ledger } from '../domain/points';
 import { readJSON, writeJSON } from './kv';
 
-const LEDGER_KEY = 'ledger.v1';
+const ledgerKey = (uid: string) => `u:${uid}:ledger.v1`;
 
-export const loadLedger = () => readJSON<Ledger>(LEDGER_KEY, { events: [] });
-export const saveLedger = (l: Ledger) => writeJSON(LEDGER_KEY, l);
+export const loadLedger = (uid: string) => readJSON<Ledger>(ledgerKey(uid), { events: [] });
+export const saveLedger = (uid: string, l: Ledger) => writeJSON(ledgerKey(uid), l);

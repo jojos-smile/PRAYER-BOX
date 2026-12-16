@@ -155,3 +155,18 @@ describe('Ma journée : calendrier', () => {
     expect(b).toEqual([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
   });
 });
+
+import { authErrorMessage, isValidEmail, passwordProblem } from '../account';
+
+describe('compte', () => {
+  it('valide e-mail et mot de passe', () => {
+    expect(isValidEmail('marie@exemple.fr')).toBe(true);
+    expect(isValidEmail('marie@exemple')).toBe(false);
+    expect(passwordProblem('court1')).not.toBeNull();
+    expect(passwordProblem('motdepasse')).not.toBeNull();
+    expect(passwordProblem('priere2026')).toBeNull();
+  });
+  it('traduit les erreurs', () => {
+    expect(authErrorMessage('Invalid login credentials')).toBe('E-mail ou mot de passe incorrect.');
+  });
+});

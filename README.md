@@ -13,6 +13,12 @@ npx expo start
 
 Scanne le QR code avec l'application **Expo Go** (iOS ou Android) pour l'ouvrir sur ton téléphone.
 
+## Base de données (Supabase)
+
+Le compte est obligatoire. La configuration publique du projet Supabase est dans `.env` (clé *publishable*, faite pour être embarquée dans l'appli ; ne jamais y mettre de clé secrète).
+
+Avant le premier lancement, exécute une fois chaque fichier de `supabase/migrations/` dans **Supabase > SQL Editor**. Chaque table est protégée par Row Level Security : un utilisateur ne voit que ses propres données.
+
 ## Vérifications
 
 ```bash
@@ -22,7 +28,7 @@ npm run typecheck  # vérification TypeScript
 
 ## Organisation
 
-- `src/app/` : écrans (Expo Router). `intro` (animation d'ouverture), `attention`, `presentation`, `profil` (avatar et prénom), `menu`, et les 3 onglets dans `(tabs)/`.
+- `src/app/` : écrans (Expo Router). `intro` (animation d'ouverture), `attention`, `compte` (inscription et connexion), `presentation`, `profil` (avatar et prénom), `menu`, et les 3 onglets dans `(tabs)/`.
 - `src/domain/` : règles métier pures et testées (aucune dépendance à l'interface).
 - `src/storage/` : sauvegarde locale persistante (SQLite).
 - `src/components/` : composants visuels (avatar, fond étoilé, boutons…).
@@ -31,7 +37,7 @@ npm run typecheck  # vérification TypeScript
 
 | Module | État |
 | --- | --- |
-| 1. Accueil et profil | Livré |
+| 1. Accueil, compte et profil | Livré |
 | 2. Bol de prière | À venir |
 | 3. Mes défis | À venir (règles déjà codées et testées) |
 | 4. Ma journée | À venir (règles déjà codées et testées) |
