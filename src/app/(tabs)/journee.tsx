@@ -177,7 +177,7 @@ export default function Journee() {
                   <StoneToFleshHeart />
                   <Text style={[styles.legendText, styles.legendRowText]}>
                     <Text style={styles.legendStrong}>1. La repentance : </Text>
-                    c’est réaliser qu’on a péché contre Dieu, juste et saint. Se détourner de cette ancienne façon de vivre pour se tourner vers Dieu (confesser, renoncer, réparer si possible, pardonner).
+                    c’est réaliser qu’on a péché contre un Dieu juste et saint. Se détourner de cette ancienne façon de vivre pour se tourner vers Dieu (confesser, renoncer, réparer si possible, pardonner).
                   </Text>
                 </View>
                 <View style={styles.legendRow}>

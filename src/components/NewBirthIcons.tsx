@@ -89,33 +89,16 @@ const styles = StyleSheet.create({
   chainRow: { flexDirection: 'row', alignItems: 'center' },
   half: { flexDirection: 'row', alignItems: 'center' },
   spark: { position: 'absolute', fontSize: 16, color: '#F2B33D' },
-  fireGlow: { position: 'absolute', width: 44, height: 44, borderRadius: 22, backgroundColor: '#FF9A3C', opacity: 0.3, top: 8 },
-  fireHeart: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFE07A' },
-  fireCore: { position: 'absolute', width: 28, height: 28, borderRadius: 14, backgroundColor: '#FF7A1A', top: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#FF8A00', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
 });
 
-/** 3. Baptême du Saint-Esprit : une boule de feu qui brûle sans cesse. */
+/** 3. Baptême du Saint-Esprit : une flamme de feu qui brûle sans cesse. */
 export function FireBall() {
   return (
     <View style={styles.box}>
-      <View style={styles.fireGlow} />
-      {FIRE_TONGUES.map((f, i) => (
-        <Tongue key={i} {...f} />
-      ))}
-      <View style={styles.fireCore}>
-        <View style={styles.fireHeart} />
-      </View>
+      <Tongue x={0} y={0} s={1.5} d={0} r={0} />
     </View>
   );
 }
-
-const FIRE_TONGUES = [
-  { x: -11, y: -6, s: 1, d: 0, r: -18 },
-  { x: 0, y: -12, s: 1.2, d: 140, r: 0 },
-  { x: 11, y: -6, s: 1, d: 260, r: 18 },
-  { x: -6, y: -2, s: 0.8, d: 80, r: -8 },
-  { x: 6, y: -2, s: 0.8, d: 200, r: 8 },
-];
 
 function Tongue({ x, y, s, d, r }: { x: number; y: number; s: number; d: number; r: number }) {
   const f = useSharedValue(0);
