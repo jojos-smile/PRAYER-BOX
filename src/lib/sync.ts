@@ -152,3 +152,9 @@ export async function pullAll(): Promise<{ subjects: Subject[]; events: PointEve
   }));
   return { subjects, events: (e.data ?? []) as PointEvent[], entries };
 }
+
+/** Après une remise à zéro : oublie les points et défis encore en attente d'envoi. */
+export function dropPendingProgress(uid: string): void {
+  const p = { ...EMPTY, ...readJSON<Partial<Pending>>(key(uid), {}) };
+  writeJSON(key(uid), { ...p, events: [], eventDeletes: [], challenges: [] });
+}

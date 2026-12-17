@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { createAudioPlayer } from 'expo-audio';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -13,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlamingSword, SWORD_H, SWORD_W } from '../components/FlamingSword';
 import { StarryBackground } from '../components/StarryBackground';
 import { useAppState } from '../state/AppState';
 import { colors } from '../theme';
@@ -25,9 +27,11 @@ const RAYS = 40;
 const DURATION_MS = 15000;
 
 /**
- * Animation d'ouverture (15 s) : la page rebondit 4 s, l'étoile grandit, « PRIÈRE BOX par JYV »
- * danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière sortent un par un pour
- * éclairer tout l'écran. Montrée à la première ouverture (et revisible depuis le menu).
+ * Animation d'ouverture (15 s) : la page rebondit 4 s pendant que « Priez sans cesse »
+ * (1 Thessaloniciens 5:17) sort de la boule de lumière ; la boule devient une épée enflammée
+ * (bruit d'épée, 2 s) qui monte se placer à côté de « PRIÈRE BOX » quand la Bible apparaît ;
+ * le logo danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière éclairent l'écran.
+ * Le bouton « Passer » n'apparaît qu'avec la Bible.
  */
 export default function Intro() {
   const { updateFlags } = useAppState();
@@ -48,6 +52,14 @@ export default function Intro() {
   const danceY = useSharedValue(0);
   const rays = useSharedValue(0); // 0 → 40 : nombre de rayons sortis
   const glow = useSharedValue(0);
+  const message = useSharedValue(0); // « Priez sans cesse » qui sort de la boule
+  const sword = useSharedValue(0); // 0 boule → 1 épée
+  const swordMove = useSharedValue(0); // 0 au centre → 1 à côté du logo
+  const [showSkip, setShowSkip] = useState(false);
+  // Positions mesurées pour envoyer l'épée à côté du logo.
+  const layout = useRef({ stageY: 0, stageH: 0, logoY: 0, logoH: 0, logoRight: 0 });
+  const swordDX = useSharedValue(0);
+  const swordDY = useSharedValue(0);
 
   const finish = () => {
     updateFlags({ introSeen: true });
@@ -59,30 +71,77 @@ export default function Intro() {
     const bounceOut = Easing.out(Easing.quad);
     const bounceIn = Easing.in(Easing.quad);
     bounce.value = withRepeat(withSequence(withTiming(1, { duration: 250, easing: bounceOut }), withTiming(0, { duration: 250, easing: bounceIn })), B / 500, false);
-    star.value = withDelay(200, withSequence(withTiming(1, { duration: 600 }), withDelay(B - 800, withTiming(2, { duration: 1300, easing: ease }))));
+    star.value = withDelay(200, withSequence(withTiming(1, { duration: 600 }), withDelay(B - 800, withTiming(2, { duration: 1000, easing: ease }))));
     pulse.value = withRepeat(withTiming(1, { duration: 1600, easing: ease }), -1, true);
-    logo.value = withDelay(B + 1200, withTiming(1, { duration: 900, easing: ease }));
-    // « PRIÈRE BOX par JYV » danse de gauche à droite et de haut en bas.
-    danceX.value = withDelay(B + 1600, withRepeat(withSequence(withTiming(1, { duration: 650, easing: ease }), withTiming(-1, { duration: 650, easing: ease })), -1, true));
-    danceY.value = withDelay(B + 1600, withRepeat(withSequence(withTiming(1, { duration: 420, easing: ease }), withTiming(-1, { duration: 420, easing: ease })), -1, true));
-    book.value = withDelay(B + 2200, withTiming(1, { duration: 800, easing: ease }));
-    cover.value = withDelay(B + 3000, withTiming(180, { duration: 1400, easing: ease }));
-    sheet1.value = withDelay(B + 3600, withTiming(180, { duration: 1200, easing: ease }));
-    sheet2.value = withDelay(B + 4000, withTiming(180, { duration: 1200, easing: ease }));
-    light.value = withDelay(B + 4600, withTiming(1, { duration: 1200 }));
-    verse.value = withDelay(B + 4800, withTiming(1, { duration: 1400 }));
-    // 40 rayons de lumière, un par un (≈ 95 ms chacun), puis tout l'écran s'illumine.
-    rays.value = withDelay(B + 5000, withTiming(RAYS, { duration: 3800, easing: Easing.linear }));
-    glow.value = withDelay(B + 8400, withSequence(withTiming(1, { duration: 1200 }), withTiming(0.6, { duration: 1000 })));
+    // « Priez sans cesse » sort de la boule puis s'efface quand l'épée arrive.
+    message.value = withDelay(900, withSequence(withTiming(1, { duration: 1300, easing: ease }), withDelay(2900, withTiming(2, { duration: 500 }))));
+    // La boule devient une épée enflammée (5,2 s), avec le bruit de l'épée pendant 2 s.
+    const SWORD_AT = B + 1200;
+    sword.value = withDelay(SWORD_AT, withTiming(1, { duration: 700, easing: Easing.out(Easing.back(1.6)) }));
+    const sound = setTimeout(() => {
+      try {
+        const p = createAudioPlayer(require('../../assets/sfx/epee.m4a'));
+        p.volume = 0.8;
+        p.play();
+        setTimeout(() => p.remove(), 2500);
+      } catch {}
+    }, SWORD_AT);
+    // La Bible apparaît : l'épée monte à côté de « PRIÈRE BOX » et « Passer » s'affiche.
+    const BIBLE_AT = B + 3400;
+    logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
+    swordMove.value = withDelay(BIBLE_AT, withTiming(1, { duration: 1000, easing: ease }));
+    const skip = setTimeout(() => setShowSkip(true), BIBLE_AT);
+    danceX.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 650, easing: ease }), withTiming(-1, { duration: 650, easing: ease })), -1, true));
+    danceY.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 420, easing: ease }), withTiming(-1, { duration: 420, easing: ease })), -1, true));
+    book.value = withDelay(BIBLE_AT, withTiming(1, { duration: 800, easing: ease }));
+    cover.value = withDelay(BIBLE_AT + 700, withTiming(180, { duration: 1300, easing: ease }));
+    sheet1.value = withDelay(BIBLE_AT + 1200, withTiming(180, { duration: 1100, easing: ease }));
+    sheet2.value = withDelay(BIBLE_AT + 1500, withTiming(180, { duration: 1100, easing: ease }));
+    light.value = withDelay(BIBLE_AT + 2000, withTiming(1, { duration: 1000 }));
+    verse.value = withDelay(BIBLE_AT + 2100, withTiming(1, { duration: 1200 }));
+    // 40 rayons de lumière, un par un, puis tout l'écran s'illumine.
+    rays.value = withDelay(BIBLE_AT + 2300, withTiming(RAYS, { duration: 3200, easing: Easing.linear }));
+    glow.value = withDelay(BIBLE_AT + 5300, withSequence(withTiming(1, { duration: 1000 }), withTiming(0.6, { duration: 800 })));
     const t = setTimeout(finish, DURATION_MS);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(sound);
+      clearTimeout(skip);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const computeSwordTarget = () => {
+    const l = layout.current;
+    if (!l.stageH || !l.logoH) return;
+    const swordScale = 0.45;
+    // Centre de l'épée au départ : centre de la scène ; à l'arrivée : à droite du logo.
+    const startY = l.stageY + l.stageH / 2;
+    const endY = l.logoY + l.logoH / 2;
+    swordDY.value = endY - startY;
+    swordDX.value = Math.min(l.logoRight + (SWORD_W * swordScale) / 2 + 8, width - (SWORD_W * swordScale) / 2 - 4) - width / 2;
+  };
+
+  const messageStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(message.value, [0, 0.4, 1, 1.5, 2], [0, 1, 1, 0.4, 0]),
+    transform: [{ translateY: interpolate(message.value, [0, 1, 2], [0, -120, -150]) }, { scale: interpolate(message.value, [0, 1], [0.2, 1], 'clamp') }],
+  }));
+  const swordStyle = useAnimatedStyle(() => {
+    const k = 1 - swordMove.value * 0.55;
+    return {
+      opacity: sword.value,
+      transform: [
+        { translateX: swordDX.value * swordMove.value },
+        { translateY: swordDY.value * swordMove.value },
+        { scale: interpolate(sword.value, [0, 1], [0.2, 1]) * k },
+        { rotate: `${swordMove.value * 12 + danceX.value * 6 * swordMove.value}deg` },
+      ],
+    };
+  });
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -bounce.value * 34 }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value * 0.55 }));
   const starStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(star.value, [0, 1, 2], [0, 1, 1]) * interpolate(book.value, [0, 1], [1, 0]),
+    opacity: interpolate(star.value, [0, 1, 2], [0, 1, 1]) * (1 - sword.value),
     transform: [{ scale: interpolate(star.value, [0, 1, 2], [0.1, 0.4, 2.2]) * (1 + pulse.value * 0.05) }],
   }));
   const logoStyle = useAnimatedStyle(() => ({
@@ -130,17 +189,39 @@ export default function Intro() {
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, glowStyle]} />
       <Animated.View style={[styles.safeWrap, pageStyle]}>
       <SafeAreaView style={styles.safe}>
-        <Pressable accessibilityRole="button" onPress={finish} style={styles.skip} hitSlop={12}>
-          <Text style={styles.skipText}>Passer</Text>
-        </Pressable>
+        <View style={styles.skipSlot}>
+          {showSkip && (
+            <Pressable accessibilityRole="button" onPress={finish} style={styles.skip} hitSlop={12}>
+              <Text style={styles.skipText}>Passer</Text>
+            </Pressable>
+          )}
+        </View>
 
-        <Animated.View style={[styles.logo, logoStyle]}>
+        <Animated.View
+          style={[styles.logo, logoStyle]}
+          onLayout={(e) => {
+            const { y, height: lh, x, width: lw } = e.nativeEvent.layout;
+            layout.current = { ...layout.current, logoY: y, logoH: lh, logoRight: x + lw };
+            computeSwordTarget();
+          }}
+        >
           <Text style={styles.logoTitle}>PRIÈRE BOX</Text>
           <Text style={styles.logoBy}>par JYV</Text>
         </Animated.View>
 
-        <View style={styles.stage}>
+        <View
+          style={styles.stage}
+          onLayout={(e) => {
+            const { y, height: sh } = e.nativeEvent.layout;
+            layout.current = { ...layout.current, stageY: y, stageH: sh };
+            computeSwordTarget();
+          }}
+        >
           <Animated.View style={[styles.star, starStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.message, messageStyle]}>
+            <Text style={styles.messageText}>« Priez sans cesse »</Text>
+            <Text style={styles.messageRef}>1 Thessaloniciens 5:17</Text>
+          </Animated.View>
           <Animated.View style={[styles.bookLight, lightStyle]} />
           <Animated.View style={[styles.book, bookStyle]}>
             <Animated.View style={[styles.page, styles.leftPage, leftPageStyle]}>
@@ -158,10 +239,16 @@ export default function Intro() {
             <Animated.View style={[styles.page, styles.rightPage, styles.sheet, sheet1Style]} />
             <Animated.View style={[styles.cover, coverStyle]}>
               <View style={styles.coverInner}>
-                <Text style={styles.coverCross}>✝</Text>
+                {/* croix dessinée (le caractère ✝ s'affichait sur fond violet sur iPhone) */}
+                <View style={styles.crossV} />
+                <View style={styles.crossH} />
                 <Text style={styles.coverTitle}>SAINTE BIBLE</Text>
               </View>
             </Animated.View>
+          </Animated.View>
+          {/* L'épée est centrée sur la scène, au premier plan */}
+          <Animated.View pointerEvents="none" style={[styles.sword, swordStyle]}>
+            <FlamingSword />
           </Animated.View>
         </View>
       </SafeAreaView>
@@ -191,7 +278,14 @@ const styles = StyleSheet.create({
   raysOrigin: { position: 'absolute', left: '50%', top: '55%', width: 0, height: 0 },
   ray: { position: 'absolute', backgroundColor: '#F2CF5B', borderRadius: 6 },
   glow: { backgroundColor: '#FFF3C4' },
-  skip: { alignSelf: 'flex-end', padding: 16 },
+  skipSlot: { alignSelf: 'stretch', alignItems: 'flex-end', height: 52 },
+  skip: { padding: 16 },
+  message: { position: 'absolute', alignItems: 'center', paddingHorizontal: 20 },
+  messageText: { fontSize: 24, fontWeight: '800', color: colors.gold, fontStyle: 'italic', textAlign: 'center' },
+  messageRef: { fontSize: 14, color: colors.textMuted, marginTop: 4, letterSpacing: 1 },
+  sword: { position: 'absolute', width: SWORD_W, height: SWORD_H },
+  crossV: { position: 'absolute', width: 8, height: 54, borderRadius: 2, backgroundColor: colors.gold, top: 40 },
+  crossH: { position: 'absolute', width: 38, height: 8, borderRadius: 2, backgroundColor: colors.gold, top: 54 },
   skipText: { color: colors.textMuted, fontSize: 15 },
   logo: { marginTop: 24, alignItems: 'center' },
   logoTitle: { fontSize: 34, fontWeight: '800', letterSpacing: 4, color: colors.gold },
@@ -246,6 +340,5 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   coverInner: { flex: 1, borderWidth: 1.5, borderColor: colors.gold, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  coverCross: { fontSize: 34, color: colors.gold },
-  coverTitle: { marginTop: 8, fontSize: 11, letterSpacing: 2, color: colors.gold, fontWeight: '700' },
+  coverTitle: { marginTop: 90, fontSize: 11, letterSpacing: 2, color: colors.gold, fontWeight: '700' },
 });

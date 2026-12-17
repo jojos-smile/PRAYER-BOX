@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
-import { DoveTitle } from '../../components/DoveTitle';
+import { Button } from '../../components/Button';
+import { BrokenChain, FlyingDove, StoneToFleshHeart } from '../../components/NewBirthIcons';
 import { StarCross } from '../../components/StarCross';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { AvatarConfig } from '../../domain/avatar';
@@ -44,8 +45,6 @@ export default function Journee() {
   useEffect(() => {
     if (!showJyv) return;
     jyvShownThisSession = true;
-    const t = setTimeout(() => setShowJyv(false), 10000);
-    return () => clearTimeout(t);
   }, [showJyv]);
 
   useEffect(() => {
@@ -173,19 +172,28 @@ export default function Journee() {
               </Text>
 
               <View style={styles.legend}>
-                <DoveTitle text="NOUVELLE NAISSANCE" />
-                <Text style={styles.legendText}>
-                  <Text style={styles.legendStrong}>1. La repentance : </Text>
-                  c’est réaliser qu’on a péché contre Dieu, juste et saint. Se détourner de cette ancienne façon de vivre pour se tourner vers Dieu (confesser, renoncer, réparer si possible, pardonner).
-                </Text>
-                <Text style={styles.legendText}>
-                  <Text style={styles.legendStrong}>2. Baptême d’eau par immersion totale : </Text>
-                  on meurt avec Christ dans le baptême d’eau et on ressuscite avec Christ. Là, on est lavé de ses péchés, on est ouvert à Dieu.
-                </Text>
-                <Text style={styles.legendText}>
-                  <Text style={styles.legendStrong}>3. Baptême du Saint-Esprit : </Text>
-                  manifestation directe par le parler en langues.
-                </Text>
+                <Text style={styles.legendTitle}>NOUVELLE NAISSANCE</Text>
+                <View style={styles.legendRow}>
+                  <StoneToFleshHeart />
+                  <Text style={[styles.legendText, styles.legendRowText]}>
+                    <Text style={styles.legendStrong}>1. La repentance : </Text>
+                    c’est réaliser qu’on a péché contre Dieu, juste et saint. Se détourner de cette ancienne façon de vivre pour se tourner vers Dieu (confesser, renoncer, réparer si possible, pardonner).
+                  </Text>
+                </View>
+                <View style={styles.legendRow}>
+                  <BrokenChain />
+                  <Text style={[styles.legendText, styles.legendRowText]}>
+                    <Text style={styles.legendStrong}>2. Baptême d’eau par immersion totale : </Text>
+                    on meurt avec Christ dans le baptême d’eau et on ressuscite avec Christ. Là, on est lavé de ses péchés, on est ouvert à Dieu.
+                  </Text>
+                </View>
+                <View style={styles.legendRow}>
+                  <FlyingDove />
+                  <Text style={[styles.legendText, styles.legendRowText]}>
+                    <Text style={styles.legendStrong}>3. Baptême du Saint-Esprit : </Text>
+                    manifestation directe par le parler en langues.
+                  </Text>
+                </View>
               </View>
 
               <Text style={styles.section}>Mon mois en résumé</Text>
@@ -208,13 +216,13 @@ export default function Journee() {
 
       {showJyv && (
         <Animated.View entering={FadeIn.duration(500)} exiting={FadeOut.duration(400)} style={styles.jyvOverlay}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer le message" style={styles.jyvCard} onPress={() => setShowJyv(false)}>
+          <View style={styles.jyvCard}>
             <Animated.View entering={ZoomIn.springify().damping(10).delay(200)}>
               <Avatar config={JYV_AVATAR} size={84} skinColor={JYV_SKIN} />
             </Animated.View>
             <Text style={styles.jyvText}>{JYV_MESSAGE}</Text>
-            <Text style={styles.small}>Touche pour fermer</Text>
-          </Pressable>
+            <Button label="J’ai compris" onPress={() => setShowJyv(false)} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+          </View>
         </Animated.View>
       )}
     </View>
@@ -256,6 +264,8 @@ const styles = StyleSheet.create({
   legendTitle: { fontSize: 14, fontWeight: '900', color: colors.text, marginBottom: 6 },
   legendText: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 6 },
   legendStrong: { fontWeight: '800' },
+  legendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  legendRowText: { flex: 1, marginTop: 0, marginLeft: 10 },
   section: { fontSize: 13, fontWeight: '900', color: colors.gold, marginTop: 24, marginBottom: 10, letterSpacing: 1, textTransform: 'uppercase' },
   statRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   statLabel: { width: 130, fontSize: 13, color: colors.text },

@@ -46,3 +46,12 @@ export function canResetStats(lastReset: string | undefined, now: Date): { ok: t
 export function flamesToday(ledger: Ledger, today: string): number {
   return sumFor(ledger, 'prayer', today);
 }
+
+export const FULL_RESET_COOLDOWN_DAYS = 7;
+
+/** « Tout réinitialiser » est possible une fois par semaine au maximum. */
+export function canResetAll(lastReset: string | undefined, now: Date): { ok: true } | { ok: false; daysLeft: number } {
+  if (!lastReset) return { ok: true };
+  const left = new Date(lastReset).getTime() + FULL_RESET_COOLDOWN_DAYS * 86400_000 - now.getTime();
+  return left > 0 ? { ok: false, daysLeft: Math.ceil(left / 86400_000) } : { ok: true };
+}

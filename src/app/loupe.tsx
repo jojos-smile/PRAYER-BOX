@@ -31,7 +31,7 @@ export default function Loupe() {
     <PageScreen title="🔍 Mes sujets déposés" subtitle={`1 sujet de prière = 1 point (${MAX_PRAYER_POINTS_PER_DAY} points maximum par jour), même si tu pries 70 fois dans la journée.`}>
       <View style={styles.answeredBox}>
         <Bowl count={answered} label="EXAUCÉES" width={90} pulse={pulse} glow={pulse > 0} variant={settings.container} color={settings.containerColor} />
-        <Text style={styles.hint}>Glisse un sujet vers la droite → quand Dieu a exaucé ta prière.</Text>
+        <Text style={styles.hint}>← Glisse un sujet vers la gauche quand Dieu a exaucé ta prière.</Text>
       </View>
       {list.length === 0 && <Text style={styles.empty}>Ton bol est vide pour l’instant.</Text>}
       {list.map((s) => (
@@ -48,10 +48,10 @@ function SwipeRow({ subject, onDone }: { subject: Subject; onDone: () => void })
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
+      onPanResponderMove: (_, g) => x.setValue(Math.min(0, g.dx)),
       onPanResponderRelease: (_, g) => {
-        if (g.dx > SWIPE_DISTANCE) {
-          RNAnimated.timing(x, { toValue: 500, duration: 220, useNativeDriver: true }).start(onDone);
+        if (g.dx < -SWIPE_DISTANCE) {
+          RNAnimated.timing(x, { toValue: -500, duration: 220, useNativeDriver: true }).start(onDone);
         } else {
           RNAnimated.spring(x, { toValue: 0, useNativeDriver: true }).start();
         }
@@ -59,14 +59,14 @@ function SwipeRow({ subject, onDone }: { subject: Subject; onDone: () => void })
       onPanResponderTerminate: () => RNAnimated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
     }),
   ).current;
-  const reveal = x.interpolate({ inputRange: [0, SWIPE_DISTANCE], outputRange: [0, 1], extrapolate: 'clamp' });
+  const reveal = x.interpolate({ inputRange: [-SWIPE_DISTANCE, 0], outputRange: [1, 0], extrapolate: 'clamp' });
 
   return (
     <View style={styles.rowWrap}>
       <RNAnimated.View style={[styles.behind, { opacity: reveal }]}>
         <Text style={styles.behindText}>🙌 Prière exaucée</Text>
       </RNAnimated.View>
-      <RNAnimated.View {...pan.panHandlers} style={[styles.row, { transform: [{ translateX: x }] }]} accessibilityHint="Glisser vers la droite pour marquer comme exaucée">
+      <RNAnimated.View {...pan.panHandlers} style={[styles.row, { transform: [{ translateX: x }] }]} accessibilityHint="Glisser vers la gauche pour marquer comme exaucée">
         <Text style={styles.cat}>
           {familyOf(subject.categoryId)?.icon ?? '✍️'} {categoryLabel(subject.categoryId)}
         </Text>
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 14, color: colors.sageDark, textAlign: 'center', marginTop: 8 },
   empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 20 },
   rowWrap: { marginBottom: 10 },
-  behind: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.md, backgroundColor: colors.sage, justifyContent: 'center', paddingLeft: 18 },
+  behind: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.md, backgroundColor: colors.sage, justifyContent: 'center', alignItems: 'flex-end', paddingRight: 18 },
   behindText: { color: colors.white, fontWeight: '800', fontSize: 16 },
   row: { backgroundColor: '#FFFDF7', borderRadius: radius.md, borderWidth: 1, borderColor: colors.beige, padding: 14 },
   cat: { fontSize: 13, color: colors.sageDark, fontWeight: '700', marginBottom: 4 },

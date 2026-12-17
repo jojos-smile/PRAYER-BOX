@@ -84,6 +84,8 @@ export interface Settings {
   tutorialDone: boolean;
   /** Date de la dernière remise à zéro des statistiques (une fois par 24 h). */
   statsResetAt?: string;
+  /** Date du dernier « Tout réinitialiser » (une fois par semaine). */
+  progressResetAt?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

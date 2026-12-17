@@ -44,3 +44,13 @@ export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
 }
+
+/**
+ * Remet à zéro sur le serveur les points (donc le niveau), les défis et « Ma journée ».
+ * Le serveur refuse si une remise à zéro a déjà eu lieu il y a moins de 7 jours.
+ */
+export async function resetMyProgress(): Promise<string> {
+  const { data, error } = await supabase.rpc('reset_my_progress');
+  if (error) throw error;
+  return String(data);
+}

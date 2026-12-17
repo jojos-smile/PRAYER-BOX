@@ -12,11 +12,11 @@ import { canEditDay, CheckRefusal, trackerKey } from '../domain/tracker';
 import { flamesToday } from '../domain/stats';
 import * as Ops from '../domain/subjects';
 import { mergeSettings, Settings } from '../domain/settings';
-import { deleteMyAccount, fetchRemoteProfile, fetchRemoteSettings, pushRemoteProfile, pushRemoteSettings } from '../lib/profileRemote';
+import { deleteMyAccount, fetchRemoteProfile, fetchRemoteSettings, pushRemoteProfile, pushRemoteSettings, resetMyProgress } from '../lib/profileRemote';
 import { wipeUser } from '../storage/kv';
 import { hasLocalSettings, isSettingsDirty, loadSettings, saveSettings, setSettingsDirty } from '../storage/settings';
 import { supabase } from '../lib/supabase';
-import { enqueue, flush, pullAll } from '../lib/sync';
+import { dropPendingProgress, enqueue, flush, pullAll } from '../lib/sync';
 import { loadEntries, saveEntries } from '../storage/challenges';
 import { loadLedger, saveLedger } from '../storage/ledger';
 import { loadSubjects, markPulled, saveSubjects, wasPulled } from '../storage/subjects';
@@ -62,6 +62,8 @@ interface AppState {
   updateSettings: (patch: Partial<Settings>) => void;
   /** Supprime définitivement le compte et toutes ses données. */
   deleteAccount: () => Promise<void>;
+  /** Remet à zéro points, niveau, défis et « Ma journée » (une fois par semaine). */
+  resetAllProgress: () => Promise<void>;
   /** Toutes les données de l'utilisateur, lisibles (export RGPD). */
   exportData: () => string;
   toggleTracker: (day: Date, actionId: string) => { ok: true; checked: boolean } | { ok: false; reason: CheckRefusal };
@@ -395,6 +397,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, [uid]);
 
+  const resetAllProgress = useCallback(async () => {
+    if (!uid) return;
+    const at = await resetMyProgress();
+    dropPendingProgress(uid);
+    saveLedger(uid, EMPTY_LEDGER);
+    setLedger(EMPTY_LEDGER);
+    saveEntries(uid, []);
+    setEntries([]);
+    const when = at && at !== 'null' ? new Date(at).toISOString() : new Date().toISOString();
+    updateSettings({ progressResetAt: when, statsResetAt: when });
+  }, [uid, updateSettings]);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -427,9 +441,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       settings,
       updateSettings,
       deleteAccount,
+      resetAllProgress,
       exportData,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, expireChallenges, toggleTracker, settings, updateSettings, deleteAccount, exportData],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, expireChallenges, toggleTracker, settings, updateSettings, deleteAccount, resetAllProgress, exportData],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

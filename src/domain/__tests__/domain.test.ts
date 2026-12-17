@@ -379,3 +379,16 @@ describe('effacer mes statistiques', () => {
     expect(total(l)).toBe(2);
   });
 });
+
+import { canResetAll } from '../stats';
+
+describe('tout réinitialiser', () => {
+  it('une fois par semaine au maximum', () => {
+    expect(canResetAll(undefined, new Date()).ok).toBe(true);
+    expect(canResetAll('2026-12-10T10:00:00.000Z', new Date('2026-12-15T10:00:00.000Z'))).toEqual({ ok: false, daysLeft: 2 });
+    expect(canResetAll('2026-12-10T10:00:00.000Z', new Date('2026-12-17T10:00:00.000Z')).ok).toBe(true);
+  });
+  it('la musique est coupée par défaut', () => {
+    expect(mergeSettings(null).musicOn).toBe(false);
+  });
+});

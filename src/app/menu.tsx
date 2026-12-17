@@ -35,7 +35,6 @@ export default function Menu() {
         </View>
 
         <Item label="Modifier mon avatar et mon prénom" onPress={() => router.push('/profil')} />
-        <Item label="Consulter mes statistiques" onPress={() => router.push('/statistiques')} />
         <Item label="Fond d’écran, mélodie et volume" onPress={() => router.push('/parametres')} />
         <Item
           label={settings.musicOn ? 'Couper la musique' : 'Activer la musique'}
@@ -55,6 +54,8 @@ export default function Menu() {
             router.replace('/');
           }}
         />
+
+        <Item label="Consulter mes statistiques" onPress={() => router.push('/statistiques')} />
 
         <Text style={styles.section}>À propos</Text>
         <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRIÈRE BOX par JYV · version 1.1.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
