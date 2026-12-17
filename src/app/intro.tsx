@@ -119,7 +119,7 @@ export default function Intro() {
     const startY = l.stageY + l.stageH / 2;
     const endY = l.logoY + l.logoH / 2;
     swordDY.value = endY - startY;
-    swordDX.value = Math.min(l.logoRight + (SWORD_W * swordScale) / 2 + 8, width - (SWORD_W * swordScale) / 2 - 4) - width / 2;
+    swordDX.value = Math.min(l.logoRight + (SWORD_W * swordScale) / 2 + 22, width - (SWORD_W * swordScale) / 2 - 4) - width / 2;
   };
 
   const messageStyle = useAnimatedStyle(() => ({
@@ -134,7 +134,8 @@ export default function Intro() {
         { translateX: swordDX.value * swordMove.value },
         { translateY: swordDY.value * swordMove.value },
         { scale: interpolate(sword.value, [0, 1], [0.2, 1]) * k },
-        { rotate: `${swordMove.value * 12 + danceX.value * 6 * swordMove.value}deg` },
+        { translateY: danceY.value * 6 * swordMove.value },
+        { rotate: `${swordMove.value * 12 + danceX.value * 14 * swordMove.value}deg` },
       ],
     };
   });
@@ -197,17 +198,6 @@ export default function Intro() {
           )}
         </View>
 
-        <Animated.View
-          style={[styles.logo, logoStyle]}
-          onLayout={(e) => {
-            const { y, height: lh, x, width: lw } = e.nativeEvent.layout;
-            layout.current = { ...layout.current, logoY: y, logoH: lh, logoRight: x + lw };
-            computeSwordTarget();
-          }}
-        >
-          <Text style={styles.logoTitle}>PRIÈRE BOX</Text>
-          <Text style={styles.logoBy}>par JYV</Text>
-        </Animated.View>
 
         <View
           style={styles.stage}
@@ -251,6 +241,17 @@ export default function Intro() {
             <FlamingSword />
           </Animated.View>
         </View>
+        <Animated.View
+          style={[styles.logo, logoStyle]}
+          onLayout={(e) => {
+            const { y, height: lh, x, width: lw } = e.nativeEvent.layout;
+            layout.current = { ...layout.current, logoY: y, logoH: lh, logoRight: x + lw };
+            computeSwordTarget();
+          }}
+        >
+          <Text style={styles.logoTitle}>PRIÈRE BOX</Text>
+          <Text style={styles.logoBy}>par JYV</Text>
+        </Animated.View>
       </SafeAreaView>
       </Animated.View>
     </View>
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
   safeWrap: { flex: 1 },
   safe: { flex: 1, alignItems: 'center' },
-  raysOrigin: { position: 'absolute', left: '50%', top: '55%', width: 0, height: 0 },
+  raysOrigin: { position: 'absolute', left: '50%', top: '47%', width: 0, height: 0 },
   ray: { position: 'absolute', backgroundColor: '#F2CF5B', borderRadius: 6 },
   glow: { backgroundColor: '#FFF3C4' },
   skipSlot: { alignSelf: 'stretch', alignItems: 'flex-end', height: 52 },
@@ -287,7 +288,7 @@ const styles = StyleSheet.create({
   crossV: { position: 'absolute', width: 8, height: 54, borderRadius: 2, backgroundColor: colors.gold, top: 40 },
   crossH: { position: 'absolute', width: 38, height: 8, borderRadius: 2, backgroundColor: colors.gold, top: 54 },
   skipText: { color: colors.textMuted, fontSize: 15 },
-  logo: { marginTop: 24, alignItems: 'center' },
+  logo: { marginBottom: 48, alignItems: 'center' },
   logoTitle: { fontSize: 34, fontWeight: '800', letterSpacing: 4, color: colors.gold },
   logoBy: { fontSize: 14, color: colors.textMuted, marginTop: 4, letterSpacing: 2 },
   stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },

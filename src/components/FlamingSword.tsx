@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+const styles = StyleSheet.create({
+  glow: { position: 'absolute', backgroundColor: '#FF9A3C', opacity: 0.35 },
+});
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
@@ -12,15 +16,10 @@ export function FlamingSword({ scale = 1 }: { scale?: number }) {
   const h = SWORD_H * scale;
   return (
     <View style={{ width: w, height: h }}>
-      {[
-        { x: 0.12, y: 0.1, s: 0.9, d: 0 },
-        { x: 0.62, y: 0.16, s: 0.8, d: 120 },
-        { x: 0.02, y: 0.34, s: 1, d: 240 },
-        { x: 0.66, y: 0.38, s: 1, d: 60 },
-        { x: 0.1, y: 0.54, s: 0.8, d: 300 },
-        { x: 0.58, y: 0.58, s: 0.75, d: 180 },
-      ].map((f, i) => (
-        <Flame key={i} left={f.x * w} top={f.y * h} size={26 * scale * f.s} delay={f.d} />
+      {/* halo de feu derrière toute l'épée */}
+      <View style={[styles.glow, { width: w * 1.1, height: h * 0.95, left: -w * 0.05, top: 0, borderRadius: w }]} />
+      {BEHIND.map((f, i) => (
+        <Flame key={`b${i}`} left={f.x * w} top={f.y * h} size={30 * scale * f.s} delay={f.d} />
       ))}
       <Svg width={w} height={h} viewBox="0 0 70 200" style={StyleSheet.absoluteFill}>
         <Defs>
@@ -42,17 +41,27 @@ export function FlamingSword({ scale = 1 }: { scale?: number }) {
         {/* pommeau */}
         <Ellipse cx={35} cy={188} rx={7} ry={7} fill="#C9A227" stroke="#8A6A10" strokeWidth={1} />
       </Svg>
+      {FRONT.map((f, i) => (
+        <Flame key={`f${i}`} left={f.x * w} top={f.y * h} size={18 * scale * f.s} delay={f.d} opacity={0.85} />
+      ))}
     </View>
   );
 }
 
-function Flame({ left, top, size, delay }: { left: number; top: number; size: number; delay: number }) {
+// Flammes réparties sur toute la longueur : la lame, la garde et la poignée sont en feu.
+const BEHIND = Array.from({ length: 16 }, (_, i) => {
+  const row = Math.floor(i / 2);
+  return { x: i % 2 ? 0.48 : 0.08, y: -0.06 + row * 0.115, s: row < 6 ? 1.05 : 0.8, d: (i * 97) % 380 };
+});
+const FRONT = Array.from({ length: 8 }, (_, i) => ({ x: 0.36, y: 0.02 + i * 0.1, s: 0.8 + (i % 2) * 0.25, d: (i * 131) % 380 }));
+
+function Flame({ left, top, size, delay, opacity = 1 }: { left: number; top: number; size: number; delay: number; opacity?: number }) {
   const f = useSharedValue(0);
   useEffect(() => {
     f.value = withDelay(delay, withRepeat(withTiming(1, { duration: 380, easing: Easing.inOut(Easing.sin) }), -1, true));
   }, [f, delay]);
   const style = useAnimatedStyle(() => ({
-    opacity: 0.75 + f.value * 0.25,
+    opacity: (0.75 + f.value * 0.25) * opacity,
     transform: [{ translateY: -f.value * 4 }, { scaleY: 0.85 + f.value * 0.3 }, { scaleX: 1 - f.value * 0.12 }],
   }));
   return (
