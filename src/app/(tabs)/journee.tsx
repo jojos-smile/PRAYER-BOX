@@ -9,7 +9,7 @@ import { StarCross } from '../../components/StarCross';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { AvatarConfig } from '../../domain/avatar';
 import { daysInMonth, dayKey } from '../../domain/dates';
-import { monthHalves, monthSummary, TRACKER_ACTIONS, trackerKey } from '../../domain/tracker';
+import { canEditDay, monthHalves, monthSummary, TRACKER_ACTIONS, trackerKey } from '../../domain/tracker';
 import { readJSON, writeJSON } from '../../storage/kv';
 import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
@@ -145,16 +145,18 @@ export default function Journee() {
                               const key = trackerKey(dayKey(date), a.id);
                               const on = trackerChecks.has(key);
                               const future = date > now;
+                              // Au-delà des 48 h : case grisée, croix passée en blanc (consultation seulement).
+                              const expired = !future && !canEditDay(date, now).ok;
                               return (
                                 <Pressable
                                   key={d}
                                   accessibilityRole="checkbox"
                                   accessibilityLabel={`${a.label}, ${d} ${MONTHS[view.month - 1]}`}
-                                  accessibilityState={{ checked: on, disabled: future }}
+                                  accessibilityState={{ checked: on, disabled: future || expired }}
                                   onPress={() => onCell(view.year, view.month, d, a.id)}
-                                  style={[styles.cell, on && styles.cellOn, future && styles.cellFuture]}
+                                  style={[styles.cell, on && styles.cellOn, future && styles.cellFuture, expired && styles.cellExpired]}
                                 >
-                                  {on && <StarCross color={GOLD_CROSS} burst={justChecked === key} />}
+                                  {on && <StarCross color={expired ? '#FFFFFF' : GOLD_CROSS} burst={justChecked === key} />}
                                 </Pressable>
                               );
                             })}
@@ -167,7 +169,7 @@ export default function Journee() {
               ))}
 
               <Text style={styles.hint}>
-                Chaque croix jaune rapporte 1 point (9 maximum par jour). Touche à nouveau une case pour retirer la croix.{'\n'}
+                Chaque croix jaune rapporte 1 point (9 maximum par jour). Touche à nouveau une case pour retirer la croix. Les cases grises sont passées (plus de 48 heures) : tu y vois tes anciennes croix en blanc.{'\n'}
                 Proclamation : par exemple « Je proclame ma réussite », « Je proclame la fidélité de Dieu ».
               </Text>
 
@@ -256,6 +258,7 @@ const styles = StyleSheet.create({
   cell: { width: CELL, height: CELL, borderWidth: 1, borderColor: '#D3D7DD', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, marginLeft: -1, marginTop: -1 },
   cellOn: { backgroundColor: '#FFF6D6' },
   cellFuture: { backgroundColor: '#E4E7EB' },
+  cellExpired: { backgroundColor: '#B7BDC5', borderColor: '#A3AAB3' },
   cross: { fontSize: 20, fontWeight: '900', color: GOLD_CROSS },
   today: { backgroundColor: colors.gold, borderRadius: 8 },
   dayNum: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
