@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
-import { BrokenChain, FlyingDove, StoneToFleshHeart } from '../../components/NewBirthIcons';
+import { BrokenChain, FireBall, StoneToFleshHeart } from '../../components/NewBirthIcons';
 import { StarCross } from '../../components/StarCross';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { AvatarConfig } from '../../domain/avatar';
@@ -188,7 +188,7 @@ export default function Journee() {
                   </Text>
                 </View>
                 <View style={styles.legendRow}>
-                  <FlyingDove />
+                  <FireBall />
                   <Text style={[styles.legendText, styles.legendRowText]}>
                     <Text style={styles.legendStrong}>3. Baptême du Saint-Esprit : </Text>
                     manifestation directe par le parler en langues.

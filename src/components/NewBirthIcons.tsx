@@ -84,42 +84,54 @@ export function BrokenChain() {
   );
 }
 
-/** 3. Baptême du Saint-Esprit : une colombe immobile qui bat des ailes (vol sur place), en boucle. */
-export function FlyingDove() {
-  const w = useSharedValue(0);
-  const h = useSharedValue(0);
-  useEffect(() => {
-    w.value = withRepeat(withTiming(1, { duration: 260, easing: Easing.inOut(Easing.sin) }), -1, true);
-    h.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, [w, h]);
-  const hover = useAnimatedStyle(() => ({ transform: [{ translateY: -h.value * 4 }] }));
-  const wingUp = useAnimatedProps(() => ({
-    d: `M26 26 C20 ${18 - w.value * 12} 10 ${16 - w.value * 10} 4 ${20 - w.value * 12} C12 ${24 - w.value * 2} 18 28 26 28 Z`,
-  }));
-  const wingBack = useAnimatedProps(() => ({
-    d: `M28 26 C32 ${18 - w.value * 12} 40 ${15 - w.value * 10} 46 ${19 - w.value * 12} C40 ${24 - w.value * 2} 34 28 28 28 Z`,
-  }));
-  return (
-    <Animated.View style={[styles.box, hover]}>
-      <Svg width={SIZE} height={SIZE} viewBox="0 0 52 52">
-        <AnimatedPath animatedProps={wingBack} fill="#E7EDF3" stroke="#B8C3CF" strokeWidth={1} />
-        {/* corps */}
-        <Path d="M10 30 C16 26 30 25 38 28 C42 29 45 27 47 25 L46 29 C44 32 40 34 34 35 C26 37 16 36 10 30 Z" fill="#FFFFFF" stroke="#B8C3CF" strokeWidth={1} />
-        <Path d="M47 25 L50 26 L47 27 Z" fill="#F2A33A" />
-        <Circle cx={44} cy={26} r={0.9} fill="#2B2B2B" />
-        <Path d="M10 30 L3 27 L5 32 L2 35 L11 33 Z" fill="#FFFFFF" stroke="#B8C3CF" strokeWidth={1} />
-        <AnimatedPath animatedProps={wingUp} fill="#FFFFFF" stroke="#B8C3CF" strokeWidth={1} />
-        {/* rameau d'olivier */}
-        <Path d="M49 27 C51 30 50 33 48 35" stroke="#5E8F4E" strokeWidth={1.2} fill="none" />
-        <Path d="M50 30 l2 -1 M49 33 l2 0" stroke="#5E8F4E" strokeWidth={1.6} strokeLinecap="round" />
-      </Svg>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
   box: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   chainRow: { flexDirection: 'row', alignItems: 'center' },
   half: { flexDirection: 'row', alignItems: 'center' },
   spark: { position: 'absolute', fontSize: 16, color: '#F2B33D' },
+  fireGlow: { position: 'absolute', width: 44, height: 44, borderRadius: 22, backgroundColor: '#FF9A3C', opacity: 0.3, top: 8 },
+  fireHeart: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFE07A' },
+  fireCore: { position: 'absolute', width: 28, height: 28, borderRadius: 14, backgroundColor: '#FF7A1A', top: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#FF8A00', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
 });
+
+/** 3. Baptême du Saint-Esprit : une boule de feu qui brûle sans cesse. */
+export function FireBall() {
+  return (
+    <View style={styles.box}>
+      <View style={styles.fireGlow} />
+      {FIRE_TONGUES.map((f, i) => (
+        <Tongue key={i} {...f} />
+      ))}
+      <View style={styles.fireCore}>
+        <View style={styles.fireHeart} />
+      </View>
+    </View>
+  );
+}
+
+const FIRE_TONGUES = [
+  { x: -11, y: -6, s: 1, d: 0, r: -18 },
+  { x: 0, y: -12, s: 1.2, d: 140, r: 0 },
+  { x: 11, y: -6, s: 1, d: 260, r: 18 },
+  { x: -6, y: -2, s: 0.8, d: 80, r: -8 },
+  { x: 6, y: -2, s: 0.8, d: 200, r: 8 },
+];
+
+function Tongue({ x, y, s, d, r }: { x: number; y: number; s: number; d: number; r: number }) {
+  const f = useSharedValue(0);
+  useEffect(() => {
+    f.value = withDelay(d, withRepeat(withTiming(1, { duration: 320, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [f, d]);
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.8 + f.value * 0.2,
+    transform: [{ translateX: x }, { translateY: y - f.value * 4 }, { rotate: `${r + (f.value - 0.5) * 10}deg` }, { scaleY: s * (0.85 + f.value * 0.35) }, { scaleX: s * (1 - f.value * 0.15) }],
+  }));
+  return (
+    <Animated.View style={[{ position: 'absolute' }, style]}>
+      <Svg width={22} height={30} viewBox="0 0 20 28">
+        <Path d="M10 1 C14 8 19 12 18 19 C17 25 13 27 10 27 C6 27 2 24 2 19 C2 14 6 12 7 6 C9 10 10 11 11 12 C12 8 11 4 10 1 Z" fill="#F57C1F" />
+        <Path d="M10 10 C12 14 15 17 14 21 C13 24 11 25 10 25 C8 25 6 23 6 20 C6 17 9 16 10 10 Z" fill="#FFC93C" />
+      </Svg>
+    </Animated.View>
+  );
+}
