@@ -99,6 +99,15 @@ export default function Intro() {
     logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
     swordMove.value = withDelay(BIBLE_AT, withTiming(1, { duration: 1000, easing: ease }));
     const skip = setTimeout(() => setShowSkip(true), BIBLE_AT);
+    // Petite mélodie (5 s) quand la Bible s'ouvre.
+    const bibleTune = setTimeout(() => {
+      try {
+        const p = createAudioPlayer(require('../../assets/sfx/bible.m4a'));
+        p.volume = 0.6;
+        p.play();
+        setTimeout(() => p.remove(), 5500);
+      } catch {}
+    }, BIBLE_AT + 700);
     danceX.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 650, easing: ease }), withTiming(-1, { duration: 650, easing: ease })), -1, true));
     danceY.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 420, easing: ease }), withTiming(-1, { duration: 420, easing: ease })), -1, true));
     book.value = withDelay(BIBLE_AT, withTiming(1, { duration: 800, easing: ease }));
@@ -115,6 +124,7 @@ export default function Intro() {
       clearTimeout(t);
       clearTimeout(sound);
       clearTimeout(skip);
+      clearTimeout(bibleTune);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
