@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlamingSword, SWORD_H, SWORD_W } from '../components/FlamingSword';
+import { HandwrittenVerse } from '../components/HandwrittenVerse';
 import { StarryBackground } from '../components/StarryBackground';
 import { useAppState } from '../state/AppState';
 import { colors } from '../theme';
@@ -27,9 +28,10 @@ const RAYS = 40;
 const DURATION_MS = 15000;
 
 /**
- * Animation d'ouverture (15 s) : la page rebondit 4 s pendant que « Priez sans cesse »
- * (1 Thessaloniciens 5:17) sort de la boule de lumière ; la boule devient une épée enflammée
- * (bruit d'épée, 2 s) qui monte se placer à côté de « PRIÈRE BOX » quand la Bible apparaît ;
+ * Animation d'ouverture (15 s) : la page rebondit 4 s pendant qu'une main métisse écrit
+ * « Priez sans cesse » (1 Thessaloniciens 5:17) au stylo plume noir, avec un son d'écriture ;
+ * l'écriture se transforme en épée surmontée d'une flamme, qui monte se placer à côté de
+ * « PRIÈRE BOX » quand la Bible apparaît ;
  * le logo danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière éclairent l'écran.
  * Le bouton « Passer » n'apparaît qu'avec la Bible.
  */
@@ -52,8 +54,11 @@ export default function Intro() {
   const danceY = useSharedValue(0);
   const rays = useSharedValue(0); // 0 → 40 : nombre de rayons sortis
   const glow = useSharedValue(0);
-  const message = useSharedValue(0); // « Priez sans cesse » qui sort de la boule
-  const sword = useSharedValue(0); // 0 boule → 1 épée
+  const write1 = useSharedValue(0); // écriture de « Priez sans cesse »
+  const write2 = useSharedValue(0); // écriture de « 1 Thessaloniciens 5:17 »
+  const handOn = useSharedValue(0);
+  const morph = useSharedValue(0); // 0 écriture → 1 transformée en épée
+  const sword = useSharedValue(0); // apparition de l'épée
   const swordMove = useSharedValue(0); // 0 au centre → 1 à côté du logo
   const [showSkip, setShowSkip] = useState(false);
   // Positions mesurées pour envoyer l'épée à côté du logo.
@@ -71,21 +76,24 @@ export default function Intro() {
     const bounceOut = Easing.out(Easing.quad);
     const bounceIn = Easing.in(Easing.quad);
     bounce.value = withRepeat(withSequence(withTiming(1, { duration: 250, easing: bounceOut }), withTiming(0, { duration: 250, easing: bounceIn })), B / 500, false);
-    star.value = withDelay(200, withSequence(withTiming(1, { duration: 600 }), withDelay(B - 800, withTiming(2, { duration: 1000, easing: ease }))));
     pulse.value = withRepeat(withTiming(1, { duration: 1600, easing: ease }), -1, true);
-    // « Priez sans cesse » sort de la boule puis s'efface quand l'épée arrive.
-    message.value = withDelay(900, withSequence(withTiming(1, { duration: 1300, easing: ease }), withDelay(2900, withTiming(2, { duration: 500 }))));
-    // La boule devient une épée enflammée (5,2 s), avec le bruit de l'épée pendant 2 s.
-    const SWORD_AT = B + 1200;
-    sword.value = withDelay(SWORD_AT, withTiming(1, { duration: 700, easing: Easing.out(Easing.back(1.6)) }));
+    // Une main écrit « Priez sans cesse » au stylo plume, avec le son de l'écriture.
+    const WRITE_AT = 600;
+    handOn.value = withSequence(withDelay(WRITE_AT - 300, withTiming(1, { duration: 300 })), withDelay(3100, withTiming(0, { duration: 400 })));
+    write1.value = withDelay(WRITE_AT, withTiming(1, { duration: 2200, easing: Easing.linear }));
+    write2.value = withDelay(WRITE_AT + 2250, withTiming(1, { duration: 800, easing: Easing.linear }));
     const sound = setTimeout(() => {
       try {
-        const p = createAudioPlayer(require('../../assets/sfx/epee.m4a'));
-        p.volume = 0.8;
+        const p = createAudioPlayer(require('../../assets/sfx/ecriture.m4a'));
+        p.volume = 0.7;
         p.play();
-        setTimeout(() => p.remove(), 2500);
+        setTimeout(() => p.remove(), 3500);
       } catch {}
-    }, SWORD_AT);
+    }, WRITE_AT);
+    // L'écriture se transforme en épée avec une flamme au-dessus de la pointe.
+    const MORPH_AT = B + 400;
+    morph.value = withDelay(MORPH_AT, withTiming(1, { duration: 900, easing: ease }));
+    sword.value = withDelay(MORPH_AT + 500, withTiming(1, { duration: 700, easing: Easing.out(Easing.back(1.6)) }));
     // La Bible apparaît : l'épée monte à côté de « PRIÈRE BOX » et « Passer » s'affiche.
     const BIBLE_AT = B + 3400;
     logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
@@ -122,9 +130,14 @@ export default function Intro() {
     swordDX.value = Math.min(l.logoRight + (SWORD_W * swordScale) / 2 + 22, width - (SWORD_W * swordScale) / 2 - 4) - width / 2;
   };
 
+  // L'écriture se resserre en une ligne verticale lumineuse, puis laisse place à l'épée.
   const messageStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(message.value, [0, 0.4, 1, 1.5, 2], [0, 1, 1, 0.4, 0]),
-    transform: [{ translateY: interpolate(message.value, [0, 1, 2], [0, -120, -150]) }, { scale: interpolate(message.value, [0, 1], [0.2, 1], 'clamp') }],
+    opacity: interpolate(morph.value, [0, 0.6, 1], [1, 0.8, 0]),
+    transform: [{ scaleX: interpolate(morph.value, [0, 1], [1, 0.03]) }, { scaleY: interpolate(morph.value, [0, 1], [1, 2.2]) }],
+  }));
+  const morphGlowStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(morph.value, [0, 0.5, 0.8, 1], [0, 0.9, 0.9, 0]),
+    transform: [{ scaleY: interpolate(morph.value, [0, 1], [0.2, 1]) }],
   }));
   const swordStyle = useAnimatedStyle(() => {
     const k = 1 - swordMove.value * 0.55;
@@ -142,7 +155,7 @@ export default function Intro() {
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -bounce.value * 34 }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value * 0.55 }));
   const starStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(star.value, [0, 1, 2], [0, 1, 1]) * (1 - sword.value),
+    opacity: 0,
     transform: [{ scale: interpolate(star.value, [0, 1, 2], [0.1, 0.4, 2.2]) * (1 + pulse.value * 0.05) }],
   }));
   const logoStyle = useAnimatedStyle(() => ({
@@ -209,9 +222,9 @@ export default function Intro() {
         >
           <Animated.View style={[styles.star, starStyle]} />
           <Animated.View pointerEvents="none" style={[styles.message, messageStyle]}>
-            <Text style={styles.messageText}>« Priez sans cesse »</Text>
-            <Text style={styles.messageRef}>1 Thessaloniciens 5:17</Text>
+            <HandwrittenVerse p1={write1} p2={write2} hand={handOn} />
           </Animated.View>
+          <Animated.View pointerEvents="none" style={[styles.morphGlow, morphGlowStyle]} />
           <Animated.View style={[styles.bookLight, lightStyle]} />
           <Animated.View style={[styles.book, bookStyle]}>
             <Animated.View style={[styles.page, styles.leftPage, leftPageStyle]}>
@@ -238,7 +251,7 @@ export default function Intro() {
           </Animated.View>
           {/* L'épée est centrée sur la scène, au premier plan */}
           <Animated.View pointerEvents="none" style={[styles.sword, swordStyle]}>
-            <FlamingSword />
+            <FlamingSword fire="tip" />
           </Animated.View>
         </View>
         <Animated.View
@@ -282,8 +295,7 @@ const styles = StyleSheet.create({
   skipSlot: { alignSelf: 'stretch', alignItems: 'flex-end', height: 52 },
   skip: { padding: 16 },
   message: { position: 'absolute', alignItems: 'center', paddingHorizontal: 20 },
-  messageText: { fontSize: 24, fontWeight: '800', color: colors.gold, fontStyle: 'italic', textAlign: 'center' },
-  messageRef: { fontSize: 14, color: colors.textMuted, marginTop: 4, letterSpacing: 1 },
+  morphGlow: { position: 'absolute', width: 6, height: 200, borderRadius: 3, backgroundColor: colors.gold, shadowColor: colors.gold, shadowOpacity: 1, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
   sword: { position: 'absolute', width: SWORD_W, height: SWORD_H },
   crossV: { position: 'absolute', width: 8, height: 54, borderRadius: 2, backgroundColor: colors.gold, top: 40 },
   crossH: { position: 'absolute', width: 38, height: 8, borderRadius: 2, backgroundColor: colors.gold, top: 54 },

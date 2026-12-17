@@ -11,9 +11,18 @@ export const SWORD_W = 70;
 export const SWORD_H = 200;
 
 /** Épée dressée, entourée de flammes qui dansent (animation d'ouverture). */
-export function FlamingSword({ scale = 1 }: { scale?: number }) {
+export function FlamingSword({ scale = 1, fire = 'all' }: { scale?: number; fire?: 'all' | 'tip' }) {
   const w = SWORD_W * scale;
   const h = SWORD_H * scale;
+  if (fire === 'tip') {
+    // Une seule flamme au-dessus de la pointe de l'épée.
+    return (
+      <View style={{ width: w, height: h }}>
+        <Flame left={w / 2 - 17 * scale} top={-40 * scale} size={34 * scale} delay={0} />
+        <SwordBody w={w} h={h} />
+      </View>
+    );
+  }
   return (
     <View style={{ width: w, height: h }}>
       {/* halo de feu derrière toute l'épée */}
@@ -21,7 +30,17 @@ export function FlamingSword({ scale = 1 }: { scale?: number }) {
       {BEHIND.map((f, i) => (
         <Flame key={`b${i}`} left={f.x * w} top={f.y * h} size={30 * scale * f.s} delay={f.d} />
       ))}
-      <Svg width={w} height={h} viewBox="0 0 70 200" style={StyleSheet.absoluteFill}>
+      <SwordBody w={w} h={h} />
+      {FRONT.map((f, i) => (
+        <Flame key={`f${i}`} left={f.x * w} top={f.y * h} size={18 * scale * f.s} delay={f.d} opacity={0.85} />
+      ))}
+    </View>
+  );
+}
+
+function SwordBody({ w, h }: { w: number; h: number }) {
+  return (
+    <Svg width={w} height={h} viewBox="0 0 70 200" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor="#E9EEF2" />
@@ -40,11 +59,7 @@ export function FlamingSword({ scale = 1 }: { scale?: number }) {
         <Path d="M30 155 H40 M30 162 H40 M30 169 H40 M30 176 H40" stroke="#4E2F1A" strokeWidth={1.2} />
         {/* pommeau */}
         <Ellipse cx={35} cy={188} rx={7} ry={7} fill="#C9A227" stroke="#8A6A10" strokeWidth={1} />
-      </Svg>
-      {FRONT.map((f, i) => (
-        <Flame key={`f${i}`} left={f.x * w} top={f.y * h} size={18 * scale * f.s} delay={f.d} opacity={0.85} />
-      ))}
-    </View>
+    </Svg>
   );
 }
 
