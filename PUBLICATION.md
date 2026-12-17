@@ -5,6 +5,7 @@ Tout ce qu'il faut pour publier, dans l'ordre. Rien n'est publié automatiquemen
 Fichiers prêts dans le dossier du projet Claude :
 - `stores/captures/iphone-6.9/` : 7 captures 1320×2868 (App Store, iPhone 6,9")
 - `stores/captures/iphone-6.5/` : 7 captures 1242×2688 (App Store, iPhone 6,5", facultatif)
+- `stores/captures/ipad-13/` : 7 captures 2064×2752 (App Store, iPad 13", obligatoire car l'app fonctionne sur iPad)
 - `stores/captures/android/` : 7 captures 1080×1920, la bannière 1024×500 et l'icône 512×512 (Google Play)
 - Politique de confidentialité : la page « Prière Box : politique de confidentialité » sur claude.ai, à partager par lien public
 
