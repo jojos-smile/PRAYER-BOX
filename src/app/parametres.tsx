@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { PageScreen } from '../components/PageScreen';
-import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, Settings } from '../domain/settings';
+import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, PRAYER_MINUTES, Settings } from '../domain/settings';
 import { AppBackground } from '../components/AppBackground';
 import { Bowl } from '../components/Bowl';
 import { useMusic } from '../lib/music';
@@ -64,6 +64,14 @@ export default function Parametres() {
           );
         })}
       </View>
+
+      <Section title="Durée de prière" />
+      <View style={styles.chips}>
+        {PRAYER_MINUTES.map((m) => (
+          <Chip key={m} label={`${m} minutes`} selected={settings.prayerMinutes === m} onPress={() => updateSettings({ prayerMinutes: m })} />
+        ))}
+      </View>
+      <Text style={styles.hint}>Le chronomètre de chaque prière dure le temps choisi (2 minutes par défaut).</Text>
 
       <Section title="Musique" />
       <Row label="Musique de fond">
@@ -189,6 +197,7 @@ const styles = StyleSheet.create({
   melodyChosen: { borderColor: colors.gold, backgroundColor: '#FFFBEF' },
   melodyText: { fontSize: 15, color: colors.text },
   listen: { fontSize: 14, color: colors.sageDark, fontWeight: '700' },
+  hint: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
   warn: { color: colors.danger, marginTop: 8, fontSize: 14 },
   addRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   input: { flex: 1, borderWidth: 1, borderColor: colors.beigeDark, borderRadius: radius.md, padding: 12, fontSize: 16, color: colors.text },

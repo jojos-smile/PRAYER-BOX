@@ -70,12 +70,18 @@ export const MELODIES: { id: MelodyId; label: string }[] = [
 export const DEFAULT_VOLUME = 0.3;
 export const MAX_START_VOLUME = 0.5;
 
+/** Durées de prière proposées, en minutes (2 par défaut). */
+export const PRAYER_MINUTES = [2, 3, 5, 10, 15] as const;
+export const DEFAULT_PRAYER_MINUTES = 2;
+
 export interface Settings {
   background: BackgroundId;
   container: ContainerId;
   containerColor: ContainerColor;
   melody: MelodyId;
   musicOn: boolean;
+  /** Durée du moment de prière, en minutes. */
+  prayerMinutes: number;
   volume: number; // 0 à 1
   reminderOn: boolean;
   reminderHour: number; // 0 à 23
@@ -94,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   containerColor: 'blanc',
   melody: '1-piano-doux',
   musicOn: false,
+  prayerMinutes: DEFAULT_PRAYER_MINUTES,
   volume: DEFAULT_VOLUME,
   reminderOn: false,
   reminderHour: 20,
@@ -125,5 +132,6 @@ export function mergeSettings(raw: Partial<Settings> | null | undefined): Settin
   if (!CONTAINERS.some((c) => c.id === m.container)) m.container = DEFAULT_SETTINGS.container;
   if (!CONTAINER_COLORS.some((c) => c.id === m.containerColor)) m.containerColor = DEFAULT_SETTINGS.containerColor;
   if (!MELODIES.some((x) => x.id === m.melody)) m.melody = DEFAULT_SETTINGS.melody;
+  if (!(PRAYER_MINUTES as readonly number[]).includes(m.prayerMinutes)) m.prayerMinutes = DEFAULT_PRAYER_MINUTES;
   return m;
 }

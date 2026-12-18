@@ -13,7 +13,7 @@ const SLIDES = [
   {
     Icon: BowlIcon,
     title: 'Mes sujets de prière',
-    text: "Écris tes sujets, dépose-les dans ton bol, puis appuie sur « PRIÈRE » : un sujet est tiré au sort et tu pries avec un chronomètre de 2 minutes.",
+    text: "Écris tes sujets, dépose-les dans ton bol, puis appuie sur « PRIÈRE » : un sujet est tiré au sort et tu pries avec un chronomètre de 2 minutes (réglable dans les paramètres).",
   },
   {
     Icon: WheelIcon,

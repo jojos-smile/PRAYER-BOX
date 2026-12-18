@@ -239,6 +239,8 @@ describe('chronomètre', () => {
     expect(formatClock(-3)).toBe('00:00');
     expect(clampPrayerSeconds(500_000)).toBe(120);
     expect(clampPrayerSeconds(45_400)).toBe(45);
+    expect(clampPrayerSeconds(2_000_000, 15 * 60)).toBe(900);
+    expect(clampPrayerSeconds(400_000, 5 * 60)).toBe(300);
   });
 });
 
@@ -390,5 +392,14 @@ describe('tout réinitialiser', () => {
   });
   it('la musique est coupée par défaut', () => {
     expect(mergeSettings(null).musicOn).toBe(false);
+  });
+});
+
+import { mergeSettings as mergeS } from '../settings';
+describe('durée de prière', () => {
+  it('vaut 2 minutes par défaut et refuse les valeurs inconnues', () => {
+    expect(mergeS(null).prayerMinutes).toBe(2);
+    expect(mergeS({ prayerMinutes: 10 }).prayerMinutes).toBe(10);
+    expect(mergeS({ prayerMinutes: 7 }).prayerMinutes).toBe(2);
   });
 });

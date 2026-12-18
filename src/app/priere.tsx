@@ -10,7 +10,7 @@ import { Celebration } from '../components/Celebration';
 import { PrayerTimer } from '../components/PrayerTimer';
 import { FlameIcon } from '../components/TabIcons';
 import { TrashCan } from '../components/TrashCan';
-import { bowlSubjects, clampPrayerSeconds, drawSubject, PRAYER_SECONDS, Subject } from '../domain/bowl';
+import { bowlSubjects, clampPrayerSeconds, drawSubject, Subject } from '../domain/bowl';
 import { categoryLabel, familyOf } from '../domain/categories';
 import { dayKey } from '../domain/dates';
 import { editText, markAnswered, markDrawn, moveToTrash, setTestimony } from '../domain/subjects';
@@ -32,12 +32,13 @@ const ANSWERED_STEPS = [
 /** Tirage au sort, chronomètre de prière, prière exaucée ou corbeille. */
 export default function Priere() {
   const { subjects, applySubjects, completePrayer, profile, settings } = useAppState();
+  const total = settings.prayerMinutes * 60;
   const { height } = useWindowDimensions();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [phase, setPhase] = useState<Phase>('drawing');
   const [draft, setDraft] = useState('');
   const [testimony, setTestimonyText] = useState('');
-  const [left, setLeft] = useState(PRAYER_SECONDS);
+  const [left, setLeft] = useState(settings.prayerMinutes * 60);
   const [note, setNote] = useState<string | null>(null);
   const [trashShake, setTrashShake] = useState(0);
   const [exitTo, setExitTo] = useState<'answered' | 'trash' | null>(null);
@@ -65,11 +66,11 @@ export default function Priere() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Chronomètre de 2 minutes, calé sur l'horloge réelle.
+  // Chronomètre (durée choisie dans les paramètres), calé sur l'horloge réelle.
   useEffect(() => {
     if (phase !== 'praying') return;
     const id = setInterval(() => {
-      const remaining = PRAYER_SECONDS - (Date.now() - startedAt.current) / 1000;
+      const remaining = total - (Date.now() - startedAt.current) / 1000;
       setLeft(Math.max(0, remaining));
       if (remaining <= 0) finishPrayer();
     }, 250);
@@ -102,14 +103,14 @@ export default function Priere() {
   const startPrayer = () => {
     finished.current = false;
     startedAt.current = Date.now();
-    setLeft(PRAYER_SECONDS);
+    setLeft(total);
     setPhase('praying');
   };
 
   const finishPrayer = () => {
     if (finished.current || !subject) return;
     finished.current = true;
-    const seconds = clampPrayerSeconds(Date.now() - startedAt.current);
+    const seconds = clampPrayerSeconds(Date.now() - startedAt.current, total);
     const res = completePrayer(subject.id, seconds);
     if (res.reachedTen) {
       setPhase('ten');
@@ -163,7 +164,7 @@ export default function Priere() {
             <Text style={styles.prayingCat}>{subject && categoryLabel(subject.categoryId)}</Text>
             <Text style={styles.prayingText}>{subject?.text}</Text>
             <View style={{ marginVertical: 28 }}>
-              <PrayerTimer secondsLeft={left} />
+              <PrayerTimer secondsLeft={left} totalSeconds={total} />
             </View>
             <Text style={styles.soft}>Prends ton temps : le chronomètre t'accompagne, il ne t'oblige pas.</Text>
             <Button label="PRIÈRE TERMINÉE" onPress={finishPrayer} style={{ marginTop: 22, alignSelf: 'stretch' }} />

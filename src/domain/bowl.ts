@@ -6,7 +6,7 @@ export type SubjectStatus = 'library' | 'bowl' | 'answered' | 'trash';
 export interface PrayerRecord {
   id: string;
   at: string; // ISO, fin de la prière
-  seconds: number; // temps réellement prié (120 maximum)
+  seconds: number; // temps réellement prié (au plus la durée choisie)
 }
 
 export interface Subject {
@@ -75,9 +75,9 @@ export function drawSubject(
 
 export const PRAYER_SECONDS = 120;
 
-/** Durée enregistrée d'une prière : entre 0 et 2 minutes. */
-export function clampPrayerSeconds(elapsedMs: number): number {
-  return Math.max(0, Math.min(PRAYER_SECONDS, Math.round(elapsedMs / 1000)));
+/** Durée enregistrée d'une prière : entre 0 et la durée choisie (2 minutes par défaut). */
+export function clampPrayerSeconds(elapsedMs: number, maxSeconds: number = PRAYER_SECONDS): number {
+  return Math.max(0, Math.min(maxSeconds, Math.round(elapsedMs / 1000)));
 }
 
 /** Format MM:SS du chronomètre. */
