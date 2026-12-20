@@ -12,11 +12,16 @@ export default function Menu() {
   const { profile, points, level, signOut, session, settings, updateSettings } = useAppState();
   if (!profile) return null;
   const pct = Math.round(level.ratio * 100);
+  // Le menu est un volet transparent posé sur l'accueil : on le referme avant d'ouvrir une page,
+  // pour que la page s'affiche bien par-dessus l'accueil.
+  const go = (href: Parameters<typeof router.push>[0]) => {
+    router.back();
+    router.push(href);
+  };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <SwipeDownToClose>
-        {(onScroll) => (
+    <SwipeDownToClose>
+      {(onScroll) => (
       <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
         <View style={styles.header}>
           <Avatar config={profile.avatar} size={84} />
@@ -38,16 +43,16 @@ export default function Menu() {
           </Text>
         </View>
 
-        <Item label="Modifier mon avatar et mon prénom" onPress={() => router.push('/profil')} />
-        <Item label="Paramètres (fond d’écran, mélodie, volume, durée de prière…)" onPress={() => router.push('/parametres')} />
+        <Item label="Modifier mon avatar et mon prénom" onPress={() => go('/profil')} />
+        <Item label="Paramètres (fond d’écran, mélodie, volume, durée de prière…)" onPress={() => go('/parametres')} />
         <Item
           label={settings.musicOn ? 'Couper la musique' : 'Activer la musique'}
           onPress={() => updateSettings({ musicOn: !settings.musicOn })}
         />
-        <Item label="Mes données personnelles" onPress={() => router.push('/donnees')} />
-        <Item label="Politique de confidentialité" onPress={() => router.push('/confidentialite')} />
-        <Item label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />
-        <Item label="Revoir l’animation d’ouverture" onPress={() => router.push('/intro')} />
+        <Item label="Mes données personnelles" onPress={() => go('/donnees')} />
+        <Item label="Politique de confidentialité" onPress={() => go('/confidentialite')} />
+        <Item label="Revoir le message d’attention" onPress={() => go({ pathname: '/attention', params: { from: 'menu' } })} />
+        <Item label="Revoir l’animation d’ouverture" onPress={() => go('/intro')} />
 
         <Item
           label="Se déconnecter"
@@ -58,15 +63,14 @@ export default function Menu() {
           }}
         />
 
-        <Item label="Consulter mes statistiques" onPress={() => router.push('/statistiques')} />
+        <Item label="Consulter mes statistiques" onPress={() => go('/statistiques')} />
 
         <Text style={styles.section}>À propos</Text>
         <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRIÈRE BOX par JYV · version 1.1.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
 
       </ScrollView>
-        )}
-      </SwipeDownToClose>
-    </SafeAreaView>
+      )}
+    </SwipeDownToClose>
   );
 }
 
@@ -96,7 +100,8 @@ function SwipeDownToClose({ children }: { children: (onScroll: (e: { nativeEvent
     }),
   ).current;
   return (
-    <Animated.View style={{ flex: 1, transform: [{ translateY: y }] }} {...pan.panHandlers}>
+    <Animated.View style={[styles.sheet, { transform: [{ translateY: y }] }]} {...pan.panHandlers}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <View style={styles.grabber} />
         <Pressable
@@ -114,6 +119,7 @@ function SwipeDownToClose({ children }: { children: (onScroll: (e: { nativeEvent
       {children((e) => {
         scrollTop.current = e.nativeEvent.contentOffset.y;
       })}
+      </SafeAreaView>
     </Animated.View>
   );
 }
@@ -128,7 +134,8 @@ function Item({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.white },
+  sheet: { flex: 1, backgroundColor: colors.white, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  root: { flex: 1 },
   content: { padding: 20, paddingTop: 4, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   name: { fontSize: 24, fontWeight: '800', color: colors.text },

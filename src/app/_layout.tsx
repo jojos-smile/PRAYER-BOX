@@ -25,8 +25,12 @@ export default function RootLayout() {
         <NotificationSync />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
-          {/* Le menu est un écran normal (pas une fenêtre modale) : les pages ouvertes depuis lui s'affichent bien par-dessus. */}
-          <Stack.Screen name="menu" options={{ animation: 'slide_from_bottom' }} />
+          {/* Le menu est un volet transparent : en le glissant vers le bas, on voit l'accueil dessous.
+              Il se referme avant d'ouvrir une page (voir menu.tsx), pour que la page s'affiche par-dessus l'accueil. */}
+          <Stack.Screen
+            name="menu"
+            options={{ presentation: 'transparentModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: 'transparent' } }}
+          />
         </Stack>
       </MusicProvider>
     </AppStateProvider>
