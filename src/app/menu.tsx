@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../components/Avatar';
 import { useAppState } from '../state/AppState';
@@ -13,7 +15,9 @@ export default function Menu() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <SwipeDownToClose>
+        {(onScroll) => (
+      <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
         <View style={styles.header}>
           <Avatar config={profile.avatar} size={84} />
           <View style={{ marginLeft: 14, flex: 1 }}>
@@ -59,11 +63,58 @@ export default function Menu() {
         <Text style={styles.section}>À propos</Text>
         <Text style={styles.about}>Connecté avec {session?.user.email}{'\n'}PRIÈRE BOX par JYV · version 1.1.0{'\n'}« Cherchez premièrement le royaume et la justice de Dieu. » Matthieu 6:33</Text>
 
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.close}>
-          <Text style={styles.closeText}>Fermer</Text>
-        </Pressable>
       </ScrollView>
+        )}
+      </SwipeDownToClose>
     </SafeAreaView>
+  );
+}
+
+/**
+ * Fermeture du menu : glisser la page vers le bas (quand on est tout en haut),
+ * ou toucher la petite flèche en haut à droite. Retour à l'accueil.
+ */
+function SwipeDownToClose({ children }: { children: (onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => void) => React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const y = useRef(new Animated.Value(0)).current;
+  const scrollTop = useRef(0);
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => router.back());
+  };
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => scrollTop.current <= 0 && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 120 || g.vy > 1.2) close();
+        else Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(),
+    }),
+  ).current;
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ translateY: y }] }} {...pan.panHandlers}>
+      <View style={styles.topBar}>
+        <View style={styles.grabber} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fermer le menu et revenir à l'accueil"
+          hitSlop={12}
+          onPress={close}
+          style={styles.closeArrow}
+        >
+          <Svg width={18} height={18} viewBox="0 0 24 24">
+            <Path d="M5 9 L12 16 L19 9" stroke={colors.text} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </Pressable>
+      </View>
+      {children((e) => {
+        scrollTop.current = e.nativeEvent.contentOffset.y;
+      })}
+    </Animated.View>
   );
 }
 
@@ -78,7 +129,7 @@ function Item({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
-  content: { padding: 20, paddingBottom: 40 },
+  content: { padding: 20, paddingTop: 4, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   name: { fontSize: 24, fontWeight: '800', color: colors.text },
   levelName: { fontSize: 15, color: colors.sageDark, marginTop: 4, fontWeight: '600' },
@@ -92,6 +143,7 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 22, color: colors.gold },
   section: { fontSize: 13, fontWeight: '800', color: colors.gold, marginTop: 22, marginBottom: 4, letterSpacing: 1, textTransform: 'uppercase' },
   about: { fontSize: 14, lineHeight: 21, color: colors.textMuted },
-  close: { marginTop: 28, alignSelf: 'center', padding: 12 },
-  closeText: { fontSize: 16, color: colors.text, fontWeight: '700' },
+  topBar: { height: 40, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.beigeDark },
+  closeArrow: { position: 'absolute', right: 16, top: 4, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.beige, alignItems: 'center', justifyContent: 'center' },
 });
