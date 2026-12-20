@@ -35,12 +35,11 @@ export default function Menu() {
         </View>
 
         <Item label="Modifier mon avatar et mon prénom" onPress={() => router.push('/profil')} />
-        <Item label="Fond d’écran, mélodie et volume" onPress={() => router.push('/parametres')} />
+        <Item label="Paramètres (fond d’écran, mélodie, volume, durée de prière…)" onPress={() => router.push('/parametres')} />
         <Item
           label={settings.musicOn ? 'Couper la musique' : 'Activer la musique'}
           onPress={() => updateSettings({ musicOn: !settings.musicOn })}
         />
-        <Item label="Paramètres" onPress={() => router.push('/parametres')} />
         <Item label="Mes données personnelles" onPress={() => router.push('/donnees')} />
         <Item label="Politique de confidentialité" onPress={() => router.push('/confidentialite')} />
         <Item label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />

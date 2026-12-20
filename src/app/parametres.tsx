@@ -32,7 +32,7 @@ export default function Parametres() {
   const pct = Math.round(settings.volume * 100);
 
   return (
-    <PageScreen title="Paramètres" subtitle="Personnalise Prière Box à ton goût.">
+    <PageScreen title="Paramètres" subtitle="Fond d’écran, contenant, durée de prière, musique, rappels : personnalise Prière Box à ton goût.">
       <Section title="Fond d’écran" />
       <View style={styles.preview}>
         <AppBackground size={{ width: 140, height: 280 }} />
