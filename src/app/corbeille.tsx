@@ -8,7 +8,7 @@ import { colors } from '../theme';
 
 /** Corbeille : restaurer un sujet ou le supprimer définitivement. */
 export default function Corbeille() {
-  const { subjects, applySubjects, purgeSubjects } = useAppState();
+  const { subjects, applySubjects, purgeSubjects, settings } = useAppState();
   const [pending, setPending] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const trashed = subjects.filter((s) => s.status === 'trash');
@@ -25,7 +25,7 @@ export default function Corbeille() {
             label: 'Restaurer',
             tone: 'gold',
             onPress: (s) => {
-              const r = applySubjects((list, now) => restoreFromTrash(list, s.id, now));
+              const r = applySubjects((list, now) => restoreFromTrash(list, s.id, now, settings.bowlCapacity));
               setPending(null);
               if (r.ok) setInfo(r.subject.status === 'bowl' ? 'Sujet remis dans le bol.' : 'Le bol est plein : sujet remis dans ta bibliothèque.');
             },

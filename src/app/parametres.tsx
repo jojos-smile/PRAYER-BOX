@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { PageScreen } from '../components/PageScreen';
-import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, PRAYER_MINUTES, Settings } from '../domain/settings';
+import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, BOWL_CAPACITIES, CONTAINERS, MELODIES, PRAYER_MINUTES, Settings } from '../domain/settings';
 import { AppBackground } from '../components/AppBackground';
 import { Bowl } from '../components/Bowl';
+import { bowlSubjects } from '../domain/bowl';
 import { useMusic } from '../lib/music';
 import { applyNotificationSettings } from '../lib/notifications';
 import { useAppState } from '../state/AppState';
@@ -14,7 +15,9 @@ import { colors, radius } from '../theme';
 
 /** Paramètres : apparence, musique, rappels, catégories, aide. */
 export default function Parametres() {
-  const { settings, updateSettings } = useAppState();
+  const { settings, updateSettings, subjects } = useAppState();
+  const inBowl = bowlSubjects(subjects).length;
+  const [capNote, setCapNote] = useState('');
   const { previewing, preview, stopPreview } = useMusic();
   const [newCat, setNewCat] = useState('');
   const [notifRefused, setNotifRefused] = useState(false);
@@ -64,6 +67,25 @@ export default function Parametres() {
           );
         })}
       </View>
+
+      <Section title="Nombre de sujets dans le bol" />
+      <View style={styles.chips}>
+        {BOWL_CAPACITIES.map((n) => (
+          <Chip
+            key={n}
+            label={`${n} sujets`}
+            selected={settings.bowlCapacity === n}
+            onPress={() => {
+              if (n < inBowl) setCapNote(`Ton bol contient déjà ${inBowl} sujets : retire-en d'abord quelques-uns pour descendre à ${n}.`);
+              else {
+                setCapNote('');
+                updateSettings({ bowlCapacity: n });
+              }
+            }}
+          />
+        ))}
+      </View>
+      <Text style={styles.hint}>{capNote || `Ton bol peut contenir jusqu'à ${settings.bowlCapacity} sujets (70 par défaut).`}</Text>
 
       <Section title="Durée de prière" />
       <View style={styles.chips}>

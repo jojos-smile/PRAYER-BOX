@@ -9,10 +9,11 @@ const nowIso = (now: Date) => now.toISOString();
 /** Nouveau sujet, déposé dans le bol ou gardé dans la bibliothèque. Jamais de suppression automatique. */
 export function createSubject(
   subjects: Subject[], id: string, categoryId: string, text: string, toBowl: boolean, now: Date,
+  capacity: number = BOWL_CAPACITY,
 ): Result {
   const clean = text.trim().replace(/\s+/g, ' ');
   if (!isValidSubjectText(clean)) return { ok: false, error: 'invalid_text' };
-  if (toBowl && bowlSubjects(subjects).length >= BOWL_CAPACITY) return { ok: false, error: 'bowl_full' };
+  if (toBowl && bowlSubjects(subjects).length >= capacity) return { ok: false, error: 'bowl_full' };
   const subject: Subject = {
     id, categoryId, text: clean, status: toBowl ? 'bowl' : 'library',
     createdAt: nowIso(now), updatedAt: nowIso(now), draws: [], prayers: [],
@@ -37,8 +38,8 @@ export function editText(subjects: Subject[], id: string, text: string, now: Dat
   return update(subjects, id, (s) => ({ ...s, text: clean, updatedAt: nowIso(now) }));
 }
 
-export function moveToBowl(subjects: Subject[], id: string, now: Date): Result {
-  if (bowlSubjects(subjects).length >= BOWL_CAPACITY) return { ok: false, error: 'bowl_full' };
+export function moveToBowl(subjects: Subject[], id: string, now: Date, capacity: number = BOWL_CAPACITY): Result {
+  if (bowlSubjects(subjects).length >= capacity) return { ok: false, error: 'bowl_full' };
   return update(subjects, id, (s) => ({ ...s, status: 'bowl', updatedAt: nowIso(now) }));
 }
 
@@ -68,8 +69,8 @@ export function moveToTrash(subjects: Subject[], id: string, now: Date): Result 
 }
 
 /** Restaure depuis la corbeille. Si le bol est plein, le sujet revient dans la bibliothèque. */
-export function restoreFromTrash(subjects: Subject[], id: string, now: Date): Result {
-  const bowlFull = bowlSubjects(subjects).length >= BOWL_CAPACITY;
+export function restoreFromTrash(subjects: Subject[], id: string, now: Date, capacity: number = BOWL_CAPACITY): Result {
+  const bowlFull = bowlSubjects(subjects).length >= capacity;
   return update(subjects, id, (s) => {
     if (s.status !== 'trash') return s;
     let status = s.previousStatus ?? 'bowl';

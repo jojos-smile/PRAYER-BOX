@@ -74,6 +74,9 @@ export const MAX_START_VOLUME = 0.5;
 export const PRAYER_MINUTES = [2, 3, 5, 10, 15] as const;
 export const DEFAULT_PRAYER_MINUTES = 2;
 
+export { BOWL_CAPACITIES } from './bowl';
+import { BOWL_CAPACITIES as CAPS, BOWL_CAPACITY } from './bowl';
+
 export interface Settings {
   background: BackgroundId;
   container: ContainerId;
@@ -82,6 +85,8 @@ export interface Settings {
   musicOn: boolean;
   /** Durée du moment de prière, en minutes. */
   prayerMinutes: number;
+  /** Nombre maximum de sujets dans le bol (10 à 100, 70 par défaut). */
+  bowlCapacity: number;
   volume: number; // 0 à 1
   reminderOn: boolean;
   reminderHour: number; // 0 à 23
@@ -101,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   melody: '1-piano-doux',
   musicOn: false,
   prayerMinutes: DEFAULT_PRAYER_MINUTES,
+  bowlCapacity: BOWL_CAPACITY,
   volume: DEFAULT_VOLUME,
   reminderOn: false,
   reminderHour: 20,
@@ -133,5 +139,6 @@ export function mergeSettings(raw: Partial<Settings> | null | undefined): Settin
   if (!CONTAINER_COLORS.some((c) => c.id === m.containerColor)) m.containerColor = DEFAULT_SETTINGS.containerColor;
   if (!MELODIES.some((x) => x.id === m.melody)) m.melody = DEFAULT_SETTINGS.melody;
   if (!(PRAYER_MINUTES as readonly number[]).includes(m.prayerMinutes)) m.prayerMinutes = DEFAULT_PRAYER_MINUTES;
+  if (!(CAPS as readonly number[]).includes(m.bowlCapacity)) m.bowlCapacity = BOWL_CAPACITY;
   return m;
 }

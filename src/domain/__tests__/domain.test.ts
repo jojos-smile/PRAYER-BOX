@@ -404,3 +404,18 @@ describe('durée de prière', () => {
     expect(mergeS({ prayerMinutes: 7 }).prayerMinutes).toBe(2);
   });
 });
+
+import { createSubject as cs } from '../subjects';
+describe('capacité du bol réglable', () => {
+  it('vaut 70 par défaut, accepte 10 à 100, refuse le reste', () => {
+    expect(mergeS(null).bowlCapacity).toBe(70);
+    expect(mergeS({ bowlCapacity: 100 }).bowlCapacity).toBe(100);
+    expect(mergeS({ bowlCapacity: 40 }).bowlCapacity).toBe(70);
+  });
+  it('bloque le dépôt quand le bol atteint la capacité choisie', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => subj(String(i), []));
+    expect(cs(ten, 'n', 'foi', 'Merci Seigneur', true, now, 10)).toEqual({ ok: false, error: 'bowl_full' });
+    expect(cs(ten, 'n', 'foi', 'Merci Seigneur', true, now, 20).ok).toBe(true);
+    expect(canAddToBowl(ten, 10)).toBe(false);
+  });
+});

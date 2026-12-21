@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RolledPaper } from '../components/Bowl';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
-import { BOWL_CAPACITY, bowlSubjects } from '../domain/bowl';
+import { bowlSubjects } from '../domain/bowl';
 import { categoryId, categoryLabel, Family, FAMILIES, OTHER_FAMILY_ID } from '../domain/categories';
 import { createSubject } from '../domain/subjects';
 import { countWords, MAX_SUBJECT_WORDS } from '../domain/words';
@@ -19,6 +19,7 @@ const ease = Easing.inOut(Easing.cubic);
 /** « + ÉCRIRE MES SUJETS » : famille → sujet → texte (20 mots) → dépôt animé dans le bol. */
 export default function Ecrire() {
   const { subjects, applySubjects, settings } = useAppState();
+  const capacity = settings.bowlCapacity;
   const [family, setFamily] = useState<Family | 'autres' | null>(null);
   const [catId, setCatId] = useState<string | null>(null);
   const [otherName, setOtherName] = useState('');
@@ -28,7 +29,7 @@ export default function Ecrire() {
 
   const words = countWords(text);
   const valid = words >= 1 && words <= MAX_SUBJECT_WORDS;
-  const bowlFull = bowlSubjects(subjects).length >= BOWL_CAPACITY;
+  const bowlFull = bowlSubjects(subjects).length >= capacity;
 
   const roll = useSharedValue(0); // 0 → texte, 1 → papier enroulé
   const fall = useSharedValue(0);
@@ -50,9 +51,9 @@ export default function Ecrire() {
 
   const save = (toBowl: boolean) => {
     if (!catId || !valid || dropping) return;
-    const r = applySubjects((list, now) => createSubject(list, Crypto.randomUUID(), catId, text, toBowl, now));
+    const r = applySubjects((list, now) => createSubject(list, Crypto.randomUUID(), catId, text, toBowl, now, capacity));
     if (!r.ok) {
-      setError(r.error === 'bowl_full' ? `Ton bol contient déjà ${BOWL_CAPACITY} sujets. Garde celui-ci dans ta bibliothèque.` : 'Sujet invalide : 1 à 20 mots.');
+      setError(r.error === 'bowl_full' ? `Ton bol contient déjà ${capacity} sujets. Garde celui-ci dans ta bibliothèque.` : 'Sujet invalide : 1 à 20 mots.');
       return;
     }
     if (!toBowl) return router.back();
@@ -140,7 +141,7 @@ export default function Ecrire() {
       {!dropping && (
         <>
           <Button label="Déposer dans mon bol" onPress={() => save(true)} disabled={!valid || bowlFull} style={{ marginTop: 20 }} />
-          {bowlFull && <Text style={styles.hint}>Ton bol est plein ({BOWL_CAPACITY} sujets) : ce sujet peut aller dans ta bibliothèque.</Text>}
+          {bowlFull && <Text style={styles.hint}>Ton bol est plein ({capacity} sujets) : ce sujet peut aller dans ta bibliothèque.</Text>}
           <Button label="Garder dans ma bibliothèque" variant="ghost" onPress={() => save(false)} disabled={!valid} style={{ marginTop: 10 }} />
         </>
       )}

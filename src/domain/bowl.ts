@@ -1,5 +1,10 @@
 export const BOWL_MIN_TO_DRAW = 2;
+/** Capacité du bol par défaut ; l'utilisateur peut la changer dans les paramètres. */
 export const BOWL_CAPACITY = 70;
+/** Capacités proposées dans les paramètres. */
+export const BOWL_CAPACITIES = [10, 20, 30, 50, 70, 100] as const;
+/** Plafond absolu (aussi vérifié par le serveur). */
+export const MAX_BOWL_CAPACITY = 100;
 
 export type SubjectStatus = 'library' | 'bowl' | 'answered' | 'trash';
 
@@ -30,8 +35,8 @@ export function bowlSubjects(all: Subject[]): Subject[] {
   return all.filter((s) => s.status === 'bowl');
 }
 
-export function canAddToBowl(all: Subject[]): boolean {
-  return bowlSubjects(all).length < BOWL_CAPACITY;
+export function canAddToBowl(all: Subject[], capacity: number = BOWL_CAPACITY): boolean {
+  return bowlSubjects(all).length < capacity;
 }
 
 export function canDraw(all: Subject[]): boolean {

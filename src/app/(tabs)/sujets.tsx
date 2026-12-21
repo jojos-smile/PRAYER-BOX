@@ -7,20 +7,21 @@ import { Bowl } from '../../components/Bowl';
 import { Button } from '../../components/Button';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { TrashCan } from '../../components/TrashCan';
-import { BOWL_CAPACITY, BOWL_MIN_TO_DRAW, bowlSubjects } from '../../domain/bowl';
+import { BOWL_MIN_TO_DRAW, bowlSubjects } from '../../domain/bowl';
 import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
 
 /** Onglet « Mes sujets de prière » : le bol, le tirage, les prières exaucées et la corbeille. */
 export default function Sujets() {
   const { subjects, settings } = useAppState();
+  const capacity = settings.bowlCapacity;
   const { width } = useWindowDimensions();
   const inBowl = bowlSubjects(subjects).length;
   const answered = subjects.filter((s) => s.status === 'answered').length;
   const trashed = subjects.filter((s) => s.status === 'trash').length;
   const library = subjects.filter((s) => s.status === 'library').length;
   const canDraw = inBowl >= BOWL_MIN_TO_DRAW;
-  const full = inBowl >= BOWL_CAPACITY;
+  const full = inBowl >= capacity;
 
   // Le bol réagit quand un papier y tombe.
   const prev = useRef(inBowl);
@@ -58,7 +59,7 @@ export default function Sujets() {
           </View>
 
           <Text style={styles.counter}>
-            {inBowl}/{BOWL_CAPACITY} sujets déposés
+            {inBowl}/{capacity} sujets déposés
           </Text>
           {!canDraw && (
             <Text style={styles.invite}>
@@ -67,7 +68,7 @@ export default function Sujets() {
                 : `Encore ${missing} sujet${missing > 1 ? 's' : ''} pour activer le tirage.`}
             </Text>
           )}
-          {full && <Text style={styles.invite}>Ton bol est plein ({BOWL_CAPACITY} sujets). Déplace un sujet exaucé ou plus d'actualité pour faire de la place, ou garde tes nouveaux sujets dans ta bibliothèque.</Text>}
+          {full && <Text style={styles.invite}>Ton bol est plein ({capacity} sujets). Déplace un sujet exaucé ou plus d'actualité pour faire de la place, ou garde tes nouveaux sujets dans ta bibliothèque.</Text>}
 
           <Pressable
             accessibilityRole="button"

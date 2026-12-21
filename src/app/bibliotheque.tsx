@@ -8,7 +8,7 @@ import { colors } from '../theme';
 
 /** Bibliothèque personnelle : sujets conservés sans être dans le bol. */
 export default function Bibliotheque() {
-  const { subjects, applySubjects } = useAppState();
+  const { subjects, applySubjects, settings } = useAppState();
   const [info, setInfo] = useState<string | null>(null);
   const kept = subjects.filter((s) => s.status === 'library');
 
@@ -23,8 +23,8 @@ export default function Bibliotheque() {
             label: 'Déposer dans mon bol',
             tone: 'gold',
             onPress: (s) => {
-              const r = applySubjects((list, now) => moveToBowl(list, s.id, now));
-              setInfo(r.ok ? 'Sujet déposé dans ton bol.' : 'Ton bol contient déjà 70 sujets.');
+              const r = applySubjects((list, now) => moveToBowl(list, s.id, now, settings.bowlCapacity));
+              setInfo(r.ok ? 'Sujet déposé dans ton bol.' : `Ton bol contient déjà ${settings.bowlCapacity} sujets (modifiable dans les paramètres).`);
             },
           },
           { label: 'Corbeille', onPress: (s) => applySubjects((list, now) => moveToTrash(list, s.id, now)) },
