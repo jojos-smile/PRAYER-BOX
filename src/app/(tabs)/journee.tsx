@@ -59,7 +59,7 @@ export default function Journee() {
     const r = toggleTracker(new Date(year, month - 1, d), actionId);
     if (r.ok) setJustChecked(r.checked ? trackerKey(dayKey(new Date(year, month - 1, d)), actionId) : null);
     if (r.ok) setNotice(null);
-    else setNotice(r.reason === 'future' ? 'Les jours à venir ne peuvent pas encore être cochés.' : 'Tu peux cocher aujourd’hui et hier seulement (48 heures). Ce jour est trop ancien.');
+    else setNotice(r.reason === 'future' ? 'Les jours à venir ne peuvent pas encore être cochés.' : 'Tu peux cocher aujourd’hui, hier et avant-hier seulement (72 heures). Ce jour est trop ancien.');
   };
 
   return (
@@ -145,7 +145,7 @@ export default function Journee() {
                               const key = trackerKey(dayKey(date), a.id);
                               const on = trackerChecks.has(key);
                               const future = date > now;
-                              // Au-delà des 48 h : case grisée, croix passée en blanc (consultation seulement).
+                              // Au-delà des 72 h : case grisée, croix passée en blanc (consultation seulement).
                               const expired = !future && !canEditDay(date, now).ok;
                               return (
                                 <Pressable
@@ -169,7 +169,7 @@ export default function Journee() {
               ))}
 
               <Text style={styles.hint}>
-                Chaque croix jaune rapporte 1 point (9 maximum par jour). Touche à nouveau une case pour retirer la croix. Les cases grises sont passées (plus de 48 heures) : tu y vois tes anciennes croix en blanc.{'\n'}
+                Chaque croix jaune rapporte 1 point (9 maximum par jour). Touche à nouveau une case pour retirer la croix. Les cases grises sont passées (plus de 72 heures) : tu y vois tes anciennes croix en blanc.{'\n'}
                 Proclamation : par exemple « Je proclame ma réussite », « Je proclame la fidélité de Dieu ».
               </Text>
 

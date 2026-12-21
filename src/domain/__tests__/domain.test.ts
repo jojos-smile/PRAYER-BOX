@@ -143,11 +143,12 @@ describe('défis', () => {
 });
 
 describe('Ma journée : calendrier', () => {
-  it('refuse le futur, accepte aujourd\'hui et hier, refuse avant-hier', () => {
+  it('refuse le futur, accepte aujourd\'hui, hier et avant-hier (72 h), refuse avant', () => {
     expect(canEditDay(new Date(2026, 11, 15), now)).toEqual({ ok: false, reason: 'future' });
     expect(canEditDay(new Date(2026, 11, 14), now).ok).toBe(true);
     expect(canEditDay(new Date(2026, 11, 13), now).ok).toBe(true);
-    expect(canEditDay(new Date(2026, 11, 12), now)).toEqual({ ok: false, reason: 'too_old' });
+    expect(canEditDay(new Date(2026, 11, 12), now).ok).toBe(true);
+    expect(canEditDay(new Date(2026, 11, 11), now)).toEqual({ ok: false, reason: 'too_old' });
   });
   it('deux tableaux par mois, février bissextile', () => {
     expect(daysInMonth(2028, 2)).toBe(29);

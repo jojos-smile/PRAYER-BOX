@@ -14,16 +14,16 @@ export const TRACKER_ACTIONS = [
 
 export type TrackerActionId = (typeof TRACKER_ACTIONS)[number]['id'];
 
-/** Fenêtre de remplissage rétroactif (validée par JYV : 48 heures). */
-export const RETRO_WINDOW_HOURS = 48;
+/** Fenêtre de remplissage rétroactif (validée par JYV : 72 heures). */
+export const RETRO_WINDOW_HOURS = 72;
 
 export type CheckRefusal = 'future' | 'too_old';
 
 /**
  * Peut-on cocher ou décocher une case pour le jour `day` ?
  * - jamais un jour futur ;
- * - un jour passé seulement si son début date de moins de 48 heures
- *   (en pratique : aujourd'hui et hier).
+ * - un jour passé seulement si son début date de moins de 72 heures
+ *   (en pratique : aujourd'hui, hier et avant-hier).
  */
 export function canEditDay(day: Date, now: Date): { ok: true } | { ok: false; reason: CheckRefusal } {
   const d = startOfDay(day).getTime();
