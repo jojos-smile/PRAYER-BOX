@@ -5,6 +5,9 @@ import { colors } from '../theme';
 import { Avatar } from './Avatar';
 import { FlameIcon } from './TabIcons';
 
+/** Largeur réservée à gauche de la barre d'onglets. */
+export const AVATAR_BADGE_WIDTH = 84;
+
 /** Avatar toujours visible en bas à gauche : points, niveau, accès au menu personnel. */
 export function AvatarBadge({ bottom }: { bottom: number }) {
   const { profile, points, level, flames } = useAppState();
@@ -17,39 +20,42 @@ export function AvatarBadge({ bottom }: { bottom: number }) {
       style={[styles.wrap, { bottom }]}
     >
       <View style={styles.avatar}>
-        <Avatar config={profile.avatar} size={50} />
+        <Avatar config={profile.avatar} size={40} />
       </View>
-      <View style={styles.info}>
+      <View style={styles.row}>
         <Text style={styles.points}>{points} pts</Text>
-        <View style={styles.flames}>
-          <FlameIcon size={12} />
-          <Text style={styles.flameText}>{flames}</Text>
-          <Text style={styles.level}> · Niv. {level.level.number}</Text>
-        </View>
+        <FlameIcon size={11} />
+        <Text style={styles.small}>{flames}</Text>
       </View>
+      <Text style={styles.small}>Niv. {level.level.number}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // Colonne étroite : les quatre onglets gardent leur nom entier à droite.
   wrap: {
     position: 'absolute',
-    left: 12,
-    flexDirection: 'row',
+    left: 6,
+    width: AVATAR_BADGE_WIDTH,
     alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 32,
-    paddingRight: 12,
+  },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.beige,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.goldLight,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.beige, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.goldLight },
-  info: { marginLeft: 8 },
-  points: { fontSize: 14, fontWeight: '800', color: colors.text },
-  flames: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  flameText: { fontSize: 12, color: colors.textMuted, marginLeft: 2 },
-  level: { fontSize: 12, color: colors.textMuted },
+  row: { flexDirection: 'row', alignItems: 'center', marginTop: 1 },
+  points: { fontSize: 11, fontWeight: '800', color: colors.text, marginRight: 3 },
+  small: { fontSize: 10, color: colors.textMuted, marginLeft: 1 },
 });

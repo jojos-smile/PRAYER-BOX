@@ -8,7 +8,7 @@ import { TUTORIAL_STEPS } from '../domain/tutorial';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
-/** Tutoriel en 8 étapes, avec « Passer le tutoriel ». Revisible depuis les paramètres. */
+/** Tutoriel en 9 étapes, avec « Passer le tutoriel ». Revisible depuis les paramètres. */
 export default function Tutoriel() {
   const { updateSettings } = useAppState();
   const { from } = useLocalSearchParams<{ from?: string }>();

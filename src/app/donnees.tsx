@@ -34,7 +34,7 @@ export default function Donnees() {
   return (
     <PageScreen title="Mes données personnelles" subtitle={`Compte : ${session?.user.email ?? ''}`}>
       <Text style={styles.p}>
-        Tes sujets de prière, tes points, tes défis et ton suivi quotidien sont enregistrés sur ton téléphone et sauvegardés en ligne de façon sécurisée. Toi seul(e) peux les voir.
+        Tes sujets de prière, tes points, tes défis et ton suivi quotidien sont enregistrés sur ton téléphone et sauvegardés en ligne de façon sécurisée. Toi seul(e) peux les voir. Seuls les sujets que tu déposes dans un salon de prière sont visibles par les personnes de ce salon, jusqu’à la fin de la session.
       </Text>
 
       <Text style={styles.h}>Exporter mes données</Text>

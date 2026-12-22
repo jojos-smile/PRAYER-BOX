@@ -27,6 +27,15 @@ export function CalendarIcon({ color, size = 26 }: { color: string; size?: numbe
   );
 }
 
+export function InviteIcon({ color, size = 26 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round">
+      <Circle cx={9} cy={8} r={3.5} />
+      <Path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M18.5 8v6M15.5 11h6" />
+    </Svg>
+  );
+}
+
 export function FlameIcon({ color = '#E0912F', size = 14 }: { color?: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

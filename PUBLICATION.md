@@ -84,7 +84,7 @@ Pour les versions suivantes, `eas submit --platform android --latest` fonctionne
   `Dépose tes sujets dans ton bol, prie 2 minutes avec Dieu, relève les défis du mois et célèbre chaque prière exaucée.`
 - **URL de confidentialité** : le lien public de la page de politique de confidentialité
 - **URL d'assistance** : la même page, ou une page de contact
-- **Classification par âge** : réponds « Non » partout → 4+
+- **Classification par âge** : réponds « Non » partout, **sauf** aux questions sur la messagerie et le contenu créé par les utilisateurs : réponds « Oui » (salons de prière). Apple calcule l'âge lui-même.
 - **Confidentialité de l'app** (« App Privacy ») : données collectées = Adresse e-mail, Nom, Autre contenu de l'utilisateur ; toutes **liées à l'identité**, utilisées pour **Fonctionnalités de l'app**, **pas de suivi**.
 - **Informations pour la vérification** : crée un compte de test dans l'app (ex. une adresse e-mail à toi dédiée) et donne l'e-mail et le mot de passe à Apple dans ce champ. Apple l'exige car la connexion est obligatoire.
 
@@ -95,7 +95,7 @@ Pour les versions suivantes, `eas submit --platform android --latest` fonctionne
 - **Catégorie** : Style de vie
 - **Bannière** : `banniere-1024x500.png` ; **Icône** : `icone-512.png`
 - **Sécurité des données** : données collectées = Adresse e-mail, Nom, Autres contenus générés par l'utilisateur ; chiffrées en transit ; l'utilisateur peut demander leur suppression (dans l'app) ; non partagées.
-- **Classification du contenu** : remplis le questionnaire (aucune violence, etc.) → Tout public.
+- **Classification du contenu** : remplis le questionnaire (aucune violence, etc.), et réponds « Oui » à la question sur les échanges entre utilisateurs (salons de prière).
 - **Public cible** : 13 ans et plus (plus simple que de viser les enfants).
 - **Accès à l'application** : donne le même compte de test qu'à Apple.
 
@@ -141,12 +141,25 @@ TES DONNÉES T'APPARTIENNENT
 ## 6. Avant de soumettre : vérifier
 
 - [ ] Le dépôt GitHub est passé en **privé**.
-- [ ] Les 6 scripts SQL ont été exécutés dans Supabase.
+- [ ] Les 8 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
 - [ ] Le lien public de la politique de confidentialité s'ouvre bien dans une fenêtre de navigation privée.
 - [ ] Un compte de test existe et fonctionne.
 - [ ] Tu as testé l'app une dernière fois avec `npx expo start`.
 
 ## 7. Points d'attention pour la revue
+
+### Salons de prière (chat entre utilisateurs)
+
+Apple (règle 1.2) et Google (« Contenu généré par l'utilisateur ») exigent des protections. L'app contient : une charte à accepter avant d'entrer, un filtre de mots et de liens, le signalement d'un message, d'un sujet ou d'une personne, le blocage, et le retrait d'une personne par l'hôte. **Il te reste à faire :**
+
+- **Afficher une adresse e-mail de contact** sur les fiches des stores (Apple exige un contact facile à trouver).
+- **Lire les signalements régulièrement**, idéalement chaque jour : Supabase > Table Editor > `room_reports`. Coche `handled` quand c'est traité.
+- **Exclure une personne des salons** si le signalement est fondé : ajoute une ligne dans `room_bans` avec son `user_id` (colonne `reported_id` du signalement).
+- **Compléter le filtre** si besoin : ajoute des mots en minuscules et sans accents dans `moderation_words`.
+- **Mettre à jour la page publique de confidentialité** avec le texte de l'app (section « Salons de prière »).
+- **Expliquer les salons à Apple** dans les informations pour la vérification, avec un **deuxième compte de test** pour qu'ils puissent essayer à deux.
+
+### Le reste
 
 - La suppression du compte depuis l'application est obligatoire chez Apple : elle est dans **Avatar → Mes données personnelles**.
 - Les notifications ne sont demandées que lorsque l'utilisateur active un rappel.
