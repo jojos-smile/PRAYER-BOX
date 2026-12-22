@@ -174,7 +174,9 @@ export default function Journee() {
               </Text>
 
               <View style={styles.legend}>
-                <Text style={styles.legendTitle}>NOUVELLE NAISSANCE</Text>
+                <Text style={styles.legendTitle}>
+                  NOUVELLE NAISSANCE <Text style={styles.legendSteps}>en 3 étapes</Text>
+                </Text>
                 <View style={styles.legendRow}>
                   <StoneToFleshHeart />
                   <Text style={[styles.legendText, styles.legendRowText]}>
@@ -193,9 +195,13 @@ export default function Journee() {
                   <FireBall />
                   <Text style={[styles.legendText, styles.legendRowText]}>
                     <Text style={styles.legendStrong}>3. Baptême du Saint-Esprit : </Text>
-                    manifestation directe par le parler en langues.
+                    manifestation directe par le parler en langue.
                   </Text>
                 </View>
+                <Text style={styles.legendNote}>
+                  <Text style={styles.legendStrong}>NB : </Text>
+                  pour en savoir plus, rapproche-toi de personnes qui aiment Jésus, mûres dans la foi et ayant elles-mêmes vécu ce processus de la nouvelle naissance.
+                </Text>
               </View>
 
               <Text style={styles.section}>Mon mois en résumé</Text>
@@ -267,6 +273,8 @@ const styles = StyleSheet.create({
   legendTitle: { fontSize: 14, fontWeight: '900', color: colors.text, marginBottom: 6 },
   legendText: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 6 },
   legendStrong: { fontWeight: '800' },
+  legendSteps: { fontSize: 13, fontWeight: '700', color: colors.sageDark },
+  legendNote: { fontSize: 13, lineHeight: 19, color: colors.textMuted, fontStyle: 'italic', marginTop: 14 },
   legendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   legendRowText: { flex: 1, marginTop: 0, marginLeft: 10 },
   section: { fontSize: 13, fontWeight: '900', color: colors.gold, marginTop: 24, marginBottom: 10, letterSpacing: 1, textTransform: 'uppercase' },
