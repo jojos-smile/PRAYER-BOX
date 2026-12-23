@@ -7,12 +7,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button } from '../components/Button';
 import { PrayerTimer } from '../components/PrayerTimer';
 import { RoomChat } from '../components/RoomChat';
+import { RoomHall } from '../components/RoomHall';
+import { ClosingNotice, DepartureNotice, WarningNotice } from '../components/RoomNotices';
 import { RoomBowlLook, RoomRules } from '../components/RoomOptions';
 import { RoomPersonSheet } from '../components/RoomPersonSheet';
-import { RoomStage } from '../components/RoomStage';
 import { RoomSubjects } from '../components/RoomSubjects';
 import { formatClock } from '../domain/bowl';
-import { ROOM_MAX_MEMBERS, roomClock, RoomState, startBlocker } from '../domain/room';
+import { departures, MAX_WARNINGS, ROOM_MAX_MEMBERS, roomClock, RoomMember, RoomState, sanctionText, startBlocker } from '../domain/room';
 import { ReportKind, rooms, useRoom } from '../lib/rooms';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
@@ -59,6 +60,26 @@ export default function Salon() {
     prevTotal.current = total;
   }, [total]);
 
+  // Départs : chaque prénom s'affiche en grand pendant 5 secondes, l'un après l'autre.
+  const known = useRef<RoomMember[]>([]);
+  const [left, setLeft] = useState<string[]>([]);
+  const members = room?.members;
+  useEffect(() => {
+    if (!members) return;
+    const gone = departures(known.current, members, me);
+    known.current = members;
+    if (gone.length) setLeft((l) => [...l, ...gone]);
+  }, [members, me]);
+  const announced = left[0];
+  useEffect(() => {
+    if (!left.length) return;
+    const t = setTimeout(() => setLeft((l) => l.slice(1)), 5000);
+    return () => clearTimeout(t);
+  }, [left]);
+
+  const [warning, setWarning] = useState<number | null>(null);
+  const [ejected, setEjected] = useState<{ until: string | null } | null>(null);
+
   // Messages non lus.
   const lastMessage = room?.messages[room.messages.length - 1];
   const [readId, setReadId] = useState<string | null>(null);
@@ -69,7 +90,7 @@ export default function Salon() {
 
   // Horloge du chrono, seulement pendant une prière.
   const [now, setNow] = useState(() => Date.now());
-  const ticking = !!room?.timer_started_at;
+  const ticking = !!room?.timer_started_at || !!room?.closing_at;
   useEffect(() => {
     if (!ticking) return;
     setNow(Date.now());
@@ -106,12 +127,28 @@ export default function Salon() {
     rooms.finish(id, currentId).then(refresh, () => {});
   }, [clock.over, currentId, id, refresh, now]);
 
+  // L'hôte est parti : le salon se ferme à la fin du compte à rebours.
+  const closingIn = room?.closing_at ? Math.max(0, Math.ceil((Date.parse(room.closing_at) - now - offset) / 1000)) : null;
+  useEffect(() => {
+    if (closingIn === 0) refresh();
+  }, [closingIn, now, refresh]);
+
   const exit = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
+  if (ejected) {
+    return (
+      <SafeAreaView style={[styles.root, styles.centered]}>
+        <Text style={{ fontSize: 52 }}>🚪</Text>
+        <Text style={styles.big}>Tu as été éjecté du salon pour propos inappropriés.</Text>
+        <Text style={styles.soft}>{sanctionText(ejected.until)}</Text>
+        <Button label="Retour" onPress={exit} style={{ marginTop: 20 }} />
+      </SafeAreaView>
+    );
+  }
   if (gone) {
     return (
       <SafeAreaView style={[styles.root, styles.centered]}>
-        <Text style={styles.big}>Tu n’es plus dans ce salon.</Text>
+        <Text style={styles.big}>{gone}</Text>
         <Button label="Retour" onPress={exit} style={{ marginTop: 20 }} />
       </SafeAreaView>
     );
@@ -142,6 +179,26 @@ export default function Salon() {
     }
   };
 
+  const send = async (text: string) => {
+    setBusy(true);
+    try {
+      const r = await rooms.send(id, text);
+      if (r.ejected) {
+        setEjected({ until: r.until ?? null });
+        return true;
+      }
+      setNote(null);
+      if (r.warning) setWarning(r.warning);
+      await refresh();
+      return !r.warning;
+    } catch (e) {
+      setNote((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const invite = () =>
     Share.share({
       message: `Rejoins mon salon de prière sur Prière Box 🙏\nOuvre l’application, onglet Invitation, « Rejoindre un salon de prière », puis tape le code : ${room.code}`,
@@ -166,7 +223,7 @@ export default function Salon() {
           <View style={styles.confirm}>
             <Text style={styles.confirmText}>
               Quitter le salon ?{room.phase !== 'termine' ? ' Tes sujets non priés seront retirés.' : ''}
-              {isHost && room.members.length > 1 && room.phase !== 'termine' ? ' Un autre membre deviendra l’hôte.' : ''}
+              {isHost && room.members.length > 1 && room.phase !== 'termine' ? ' Le salon se fermera pour tout le monde 30 secondes après.' : ''}
             </Text>
             <View style={{ flexDirection: 'row' }}>
               <Button label="Quitter" onPress={leave} style={{ backgroundColor: colors.danger, flex: 1 }} />
@@ -183,13 +240,15 @@ export default function Salon() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={!chat} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging}>
             {room.phase !== 'termine' && (
-              <RoomStage
+              <RoomHall
                 room={room}
-                size={Math.min(width - 32, 380)}
+                me={me}
+                width={Math.min(width - 32, 420)}
                 offset={offset}
                 revealed={clock.started}
                 pulse={pulse}
-                onMember={(m) => m.id !== me && setTarget({ id: m.id, name: m.name, kind: 'personne', item: null })}
+                onMember={(m) => setTarget({ id: m.id, name: m.name, kind: 'personne', item: null })}
+                onEmpty={room.phase === 'preparation' ? invite : undefined}
               />
             )}
 
@@ -375,7 +434,7 @@ export default function Salon() {
           me={me}
           bottom={insets.bottom}
           notice={note}
-          onSend={(text) => run(() => rooms.send(id, text))}
+          onSend={send}
           onMessage={(m) => setTarget({ id: m.user_id, name: m.name ?? 'Cette personne', kind: 'message', item: m.id, quote: m.text })}
           onClose={() => setChat(false)}
         />
@@ -403,6 +462,9 @@ export default function Salon() {
           onClose={() => setTarget(null)}
         />
       )}
+      {announced && closingIn === null && <DepartureNotice key={`${announced}-${left.length}`} name={announced} />}
+      {warning !== null && <WarningNotice count={warning} max={MAX_WARNINGS} onClose={() => setWarning(null)} />}
+      {closingIn !== null && <ClosingNotice seconds={closingIn} onLeave={leave} />}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowTarget, isValidMessage, normalizeRoomCode, roomClock, RoomMember, seatAngle, startBlocker } from '../room';
+import { arrowTarget, departures, isValidMessage, normalizeRoomCode, roomClock, RoomMember, sanctionText, seatAngle, startBlocker } from '../room';
 
 const member = (name: string, ready: boolean, present = true) => ({ name, ready, present }) as RoomMember;
 
@@ -31,5 +31,17 @@ describe('salons de prière', () => {
     expect(roomClock(start, 180, t - 50_000, 60_000).left).toBe(170);
     expect(roomClock(start, 180, t + 181_000, 0)).toMatchObject({ left: 0, over: true });
     expect(roomClock(start, 0, t + 999_000, 0).over).toBe(false);
+  });
+});
+
+describe('départs et exclusions', () => {
+  const m = (id: string) => ({ id, name: id }) as RoomMember;
+  it('annonce les personnes parties, jamais soi-même', () => {
+    expect(departures([m('Jonas'), m('Marie'), m('Paul')], [m('Paul'), m('Ruth')], 'Jonas')).toEqual(['Marie']);
+    expect(departures([], [m('Paul')], 'Jonas')).toEqual([]);
+  });
+  it('distingue une exclusion à durée limitée et à vie', () => {
+    expect(sanctionText(null)).toContain('définitivement');
+    expect(sanctionText('2026-12-24T10:00:00Z')).toContain('24 décembre 2026');
   });
 });

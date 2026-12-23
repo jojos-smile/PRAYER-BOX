@@ -20,9 +20,12 @@ export const ROOM_MODES: { id: RoomMode; label: string; hint: string }[] = [
 ];
 
 export const ROOM_DURATIONS: { seconds: number; label: string }[] = [
+  { seconds: 120, label: '2 minutes' },
   { seconds: 180, label: '3 minutes' },
   { seconds: 300, label: '5 minutes' },
   { seconds: 360, label: '6 minutes' },
+  { seconds: 600, label: '10 minutes' },
+  { seconds: 900, label: '15 minutes' },
   { seconds: 0, label: 'Sans limite' },
 ];
 
@@ -31,6 +34,8 @@ export interface RoomMember {
   name: string;
   avatar: AvatarConfig;
   ready: boolean;
+  /** Chaise occupée, de 0 à 6. */
+  seat: number;
   present: boolean;
   host_away: boolean;
   /** Sujets de cette personne pas encore priés. */
@@ -60,6 +65,8 @@ export interface RoomState {
   spun_at: string | null;
   timer_started_at: string | null;
   closer_id: string | null;
+  /** L'hôte est parti : heure de fermeture du salon. */
+  closing_at: string | null;
   total: number;
   remaining: number;
   current: { id: string; text: string; author_id: string; author_name: string | null } | null;
@@ -89,7 +96,10 @@ export function startBlocker(room: Pick<RoomState, 'total' | 'mode' | 'members'>
   return null;
 }
 
-/** Angle (en degrés, 0 = en haut, sens horaire) de la place n° `index` autour du bol. */
+/** Avertissements avant l'éjection pour propos inappropriés. */
+export const MAX_WARNINGS = 2;
+
+/** Angle (en degrés, 0 = en haut, sens horaire) de la chaise n° `index` autour du bol. */
 export function seatAngle(index: number, count: number): number {
   return (index * 360) / Math.max(1, count);
 }
@@ -97,6 +107,20 @@ export function seatAngle(index: number, count: number): number {
 /** Rotation finale de la fléchette : plusieurs tours complets, puis la place désignée. */
 export function arrowTarget(index: number, count: number, turns = 5): number {
   return turns * 360 + seatAngle(index, count);
+}
+
+/** Prénoms des personnes parties entre deux états du salon (sans compter soi-même). */
+export function departures(before: RoomMember[], after: RoomMember[], me: string): string[] {
+  return before.filter((m) => m.id !== me && !after.some((x) => x.id === m.id)).map((m) => m.name);
+}
+
+/** Fin d'exclusion en clair ; null : à vie. */
+export function sanctionText(until: string | null): string {
+  if (!until) return 'Tu es exclu définitivement des salons de prière.';
+  const d = new Date(until);
+  const day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return `Tu pourras revenir dans les salons le ${day} à ${time}.`;
 }
 
 /** Temps écoulé et restant, à l'heure du serveur (`offsetMs` = heure serveur - heure du téléphone). */

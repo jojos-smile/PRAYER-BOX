@@ -18,12 +18,14 @@ export async function fetchRemoteProfile(uid: string): Promise<Profile | null> {
 }
 
 export async function pushRemoteProfile(uid: string, p: Profile): Promise<void> {
+  // Les profils créés avec une ancienne version peuvent ne pas avoir ces dates : sans valeur, le serveur refuserait la ligne.
+  const now = new Date().toISOString();
   const { error } = await supabase.from('profiles').upsert({
     id: uid,
-    first_name: p.firstName,
+    first_name: p.firstName.trim().slice(0, 30),
     avatar: p.avatar,
-    privacy_accepted_at: p.privacyAcceptedAt,
-    created_at: p.createdAt,
+    privacy_accepted_at: p.privacyAcceptedAt || now,
+    created_at: p.createdAt || now,
   });
   if (error) throw error;
 }

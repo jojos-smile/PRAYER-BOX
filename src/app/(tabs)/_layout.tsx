@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AVATAR_BADGE_WIDTH, AvatarBadge } from '../../components/AvatarBadge';
-import { FireworksCalendarIcon, SpinningWheelIcon, SwayingBowlIcon, WavingInviteIcon } from '../../components/AnimatedTabIcons';
+import { FireworksCalendarIcon, SpinningWheelIcon, SwayingBowlIcon, JumpingInviteIcon } from '../../components/AnimatedTabIcons';
 import { NewMonthBell } from '../../components/NewMonthBell';
 import { WelcomeBanner } from '../../components/WelcomeBanner';
 import { useAppState } from '../../state/AppState';
@@ -16,7 +16,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const [pointGained, setPointGained] = useState(false);
   // Compteurs d'appuis : chaque appui sur un onglet relance l'animation de son icône.
-  const [taps, setTaps] = useState({ sujets: 0, defis: 0, invitation: 0, journee: 0 });
+  const [taps, setTaps] = useState({ sujets: 0, defis: 0, journee: 0, invitation: 0 });
   const tap = (k: keyof typeof taps) => ({ tabPress: () => setTaps((t) => ({ ...t, [k]: t[k] + 1 })) });
 
   useEffect(() => {
@@ -40,8 +40,8 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="sujets" listeners={tap('sujets')} options={{ title: 'Mes sujets', tabBarIcon: ({ color }) => <SwayingBowlIcon color={String(color)} trigger={taps.sujets} /> }} />
         <Tabs.Screen name="defis" listeners={tap('defis')} options={{ title: 'Mes défis', tabBarIcon: ({ color }) => <SpinningWheelIcon color={String(color)} trigger={taps.defis} /> }} />
-        <Tabs.Screen name="invitation" listeners={tap('invitation')} options={{ title: 'Invitation', tabBarIcon: ({ color }) => <WavingInviteIcon color={String(color)} trigger={taps.invitation} /> }} />
         <Tabs.Screen name="journee" listeners={tap('journee')} options={{ title: 'Ma journée', tabBarIcon: ({ color }) => <FireworksCalendarIcon color={String(color)} trigger={taps.journee} /> }} />
+        <Tabs.Screen name="invitation" listeners={tap('invitation')} options={{ title: 'Invitation', tabBarIcon: ({ color }) => <JumpingInviteIcon color={String(color)} trigger={taps.invitation} /> }} />
       </Tabs>
       <AvatarBadge bottom={insets.bottom + 4} />
       <NewMonthBell top={insets.top + 8} />
