@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { PageScreen } from '../components/PageScreen';
@@ -8,6 +8,7 @@ import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, BOWL_CAP
 import { AppBackground } from '../components/AppBackground';
 import { Bowl } from '../components/Bowl';
 import { bowlSubjects } from '../domain/bowl';
+import { CONTACT_EMAIL } from '../domain/contact';
 import { useMusic } from '../lib/music';
 import { applyNotificationSettings } from '../lib/notifications';
 import { useAppState } from '../state/AppState';
@@ -164,6 +165,7 @@ export default function Parametres() {
       <Link label="Revoir le message d’attention" onPress={() => router.push({ pathname: '/attention', params: { from: 'menu' } })} />
       <Link label="Mes données personnelles" onPress={() => router.push('/donnees')} />
       <Link label="Politique de confidentialité" onPress={() => router.push('/confidentialite')} />
+      <Link label={`Nous contacter : ${CONTACT_EMAIL}`} onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Prière Box')}`).catch(() => {})} />
     </PageScreen>
   );
 }

@@ -83,7 +83,7 @@ Pour les versions suivantes, `eas submit --platform android --latest` fonctionne
 - **Texte promotionnel** (170 car. max) :
   `Dépose tes sujets dans ton bol, prie 2 minutes avec Dieu, relève les défis du mois et célèbre chaque prière exaucée.`
 - **URL de confidentialité** : le lien public de la page de politique de confidentialité
-- **URL d'assistance** : la même page, ou une page de contact
+- **URL d'assistance** : la même page (elle affiche l'adresse `jyvproduction@yahoo.com`)
 - **Classification par âge** : réponds « Non » partout, **sauf** aux questions sur la messagerie et le contenu créé par les utilisateurs : réponds « Oui » (salons de prière). Apple calcule l'âge lui-même.
 - **Confidentialité de l'app** (« App Privacy ») : données collectées = Adresse e-mail, Nom, Autre contenu de l'utilisateur ; toutes **liées à l'identité**, utilisées pour **Fonctionnalités de l'app**, **pas de suivi**.
 - **Informations pour la vérification** : crée un compte de test dans l'app (ex. une adresse e-mail à toi dédiée) et donne l'e-mail et le mot de passe à Apple dans ce champ. Apple l'exige car la connexion est obligatoire.
@@ -152,11 +152,11 @@ TES DONNÉES T'APPARTIENNENT
 
 Apple (règle 1.2) et Google (« Contenu généré par l'utilisateur ») exigent des protections. L'app contient : une charte à accepter avant d'entrer, un filtre de mots et de liens, le signalement d'un message, d'un sujet ou d'une personne, le blocage, et le retrait d'une personne par l'hôte. **Il te reste à faire :**
 
-- **Afficher une adresse e-mail de contact** sur les fiches des stores (Apple exige un contact facile à trouver).
+- **Indiquer l'e-mail de contact `jyvproduction@yahoo.com`** sur la fiche Google Play (« Coordonnées ») et dans les informations de contact d'App Store Connect. Il est déjà affiché dans l'app (Paramètres > Aide, charte, confidentialité). Relève cette boîte régulièrement.
 - **Lire les signalements régulièrement**, idéalement chaque jour : Supabase > Table Editor > `room_reports`. Coche `handled` quand c'est traité.
 - **Exclure une personne des salons** si le signalement est fondé : ajoute une ligne dans `room_bans` avec son `user_id` (colonne `reported_id` du signalement).
 - **Compléter le filtre** si besoin : ajoute des mots en minuscules et sans accents dans `moderation_words`.
-- **Mettre à jour la page publique de confidentialité** avec le texte de l'app (section « Salons de prière »).
+- **Mettre à jour la page publique de confidentialité** avec `stores/confidentialite.html` (salons de prière et e-mail de contact déjà ajoutés).
 - **Expliquer les salons à Apple** dans les informations pour la vérification, avec un **deuxième compte de test** pour qu'ils puissent essayer à deux.
 
 ### Le reste

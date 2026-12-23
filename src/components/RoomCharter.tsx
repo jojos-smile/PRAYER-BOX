@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { CONTACT_EMAIL } from '../domain/contact';
 import { colors } from '../theme';
 
 const RULES = [
@@ -6,7 +7,7 @@ const RULES = [
   'Ce qui est confié dans un salon reste dans le salon : ne répète pas et ne photographie pas les sujets des autres.',
   'Ne donne pas d’informations privées sur toi ou sur une autre personne (adresse, téléphone, dossier médical…).',
   'Ne demande jamais d’argent et ne fais pas de publicité. Les liens et les fichiers sont bloqués.',
-  'Un problème ? Touche la personne ou son message pour la signaler ou la bloquer. L’éditeur examine les signalements et peut retirer l’accès aux salons.',
+  `Un problème ? Touche la personne ou son message pour la signaler ou la bloquer. L’éditeur examine les signalements et peut retirer l’accès aux salons. Tu peux aussi écrire à ${CONTACT_EMAIL}.`,
   'Tes sujets, ton prénom et ton avatar sont visibles par les personnes du salon. Les sujets et les messages sont effacés à la fin de la session.',
 ];
 
