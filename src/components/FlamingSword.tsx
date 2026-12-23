@@ -70,7 +70,7 @@ const BEHIND = Array.from({ length: 16 }, (_, i) => {
 });
 const FRONT = Array.from({ length: 8 }, (_, i) => ({ x: 0.36, y: 0.02 + i * 0.1, s: 0.8 + (i % 2) * 0.25, d: (i * 131) % 380 }));
 
-function Flame({ left, top, size, delay, opacity = 1 }: { left: number; top: number; size: number; delay: number; opacity?: number }) {
+export function Flame({ left, top, size, delay, opacity = 1 }: { left: number; top: number; size: number; delay: number; opacity?: number }) {
   const f = useSharedValue(0);
   useEffect(() => {
     f.value = withDelay(delay, withRepeat(withTiming(1, { duration: 380, easing: Easing.inOut(Easing.sin) }), -1, true));

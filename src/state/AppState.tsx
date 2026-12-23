@@ -37,6 +37,8 @@ interface AppState {
   points: number;
   level: ReturnType<typeof levelProgress>;
   updateProfile: (p: Omit<Profile, 'privacyAcceptedAt'>) => void;
+  /** S'assure que le profil existe sur le serveur (les autres le voient dans un salon). Lève une erreur sinon. */
+  ensureProfileOnline: () => Promise<void>;
   updateFlags: (patch: Partial<Flags>) => void;
   /** Crédite le point de la première ouverture du jour (sans effet si déjà crédité). */
   registerDailyOpen: () => boolean;
@@ -207,6 +209,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     },
     [uid, session, profile],
   );
+
+  const ensureProfileOnline = useCallback(async () => {
+    const local = uid ? loadProfile(uid) : null;
+    if (!uid || !local) throw new Error('Crée d’abord ton profil.');
+    try {
+      await pushRemoteProfile(uid, local);
+      setProfileDirty(uid, false);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      throw new Error(`Ton profil n’a pas pu être envoyé. Vérifie ta connexion et réessaie.${code ? ` (code ${code})` : ''}`);
+    }
+  }, [uid]);
 
   const updateFlags = useCallback((patch: Partial<Flags>) => {
     setFlags((prev) => {
@@ -424,6 +438,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       points: total(ledger),
       level: levelProgress(bestTotal(ledger)),
       updateProfile,
+      ensureProfileOnline,
       updateFlags,
       registerDailyOpen,
       signOut,
@@ -444,7 +459,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       resetAllProgress,
       exportData,
     }),
-    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, expireChallenges, toggleTracker, settings, updateSettings, deleteAccount, resetAllProgress, exportData],
+    [authReady, session, profileStatus, profile, flags, ledger, updateProfile, ensureProfileOnline, updateFlags, registerDailyOpen, signOut, subjects, applySubjects, purgeSubjects, completePrayer, entries, spinWheel, decideChallenge, expireChallenges, toggleTracker, settings, updateSettings, deleteAccount, resetAllProgress, exportData],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

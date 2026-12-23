@@ -3,7 +3,8 @@ export type BackgroundId =
   | 'arbre-fruite' | 'vague' | 'coucher-soleil' | 'plage';
 export type ContainerId =
   | 'bol' | 'boite' | 'tirelire' | 'coeur' | 'bible' | 'coffre' | 'tirelire-bois' | 'verre' | 'assiette' | 'bouteille';
-export type ContainerColor = 'blanc' | 'gris' | 'rose' | 'violet' | 'bleu' | 'vert-clair' | 'vert-fonce';
+export type ContainerColor = 'blanc' | 'gris' | 'rose' | 'violet' | 'bleu' | 'vert-clair' | 'vert-fonce'
+  | 'tiffany' | 'beige' | 'orange' | 'mimosa' | 'amande' | 'marron-clair';
 export type MelodyId =
   | '1-piano-doux' | '2-piano-celeste' | '3-harpe' | '4-piano-pluie' | '5-acoustique' | '6-nature-oiseaux' | '7-meditation'
   | '8-orgue-doux' | '9-flute-paisible' | '10-boite-a-musique' | '11-cordes-douces' | '12-louange-guitare-piano';
@@ -45,7 +46,16 @@ export const CONTAINER_COLORS: { id: ContainerColor; label: string; fill: string
   { id: 'bleu', label: 'Bleu clair', fill: '#D3E6F8', edge: '#97BFE4' },
   { id: 'vert-clair', label: 'Vert clair', fill: '#D8EFD3', edge: '#9FCF95' },
   { id: 'vert-fonce', label: 'Vert foncé', fill: '#3E6B48', edge: '#2A4B32' },
+  { id: 'tiffany', label: 'Bleu Tiffany', fill: '#A5E3DE', edge: '#4DB5AC' },
+  { id: 'beige', label: 'Beige', fill: '#EFE3CB', edge: '#C9B384' },
+  { id: 'orange', label: 'Orange', fill: '#FFC58A', edge: '#E58A33' },
+  { id: 'mimosa', label: 'Jaune mimosa', fill: '#FFE78F', edge: '#E3B92B' },
+  { id: 'amande', label: 'Vert amande', fill: '#C9DDB0', edge: '#8BAF6A' },
+  { id: 'marron-clair', label: 'Marron clair', fill: '#D2AB80', edge: '#9A6F43' },
 ];
+
+/** Couleurs successives du « + » de l'onglet Invitation : toutes, sauf le blanc et le vert foncé. */
+export const INVITE_COLORS = CONTAINER_COLORS.filter((c) => c.id !== 'blanc' && c.id !== 'vert-fonce').map((c) => c.edge);
 
 export function containerColor(id: ContainerColor) {
   return CONTAINER_COLORS.find((c) => c.id === id) ?? CONTAINER_COLORS[0];
