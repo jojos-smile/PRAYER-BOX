@@ -32,6 +32,7 @@ npm run typecheck  # vérification TypeScript
 - `src/domain/` : règles métier pures et testées (aucune dépendance à l'interface).
 - `src/storage/` : sauvegarde locale persistante (SQLite).
 - `src/components/` : composants visuels (avatar, fond étoilé, boutons…).
+- `src/domain/avatar3d.ts` et `src/avatar3d/` : avatar 3D (réglages, déformations, rendu). Le modèle est dans `assets/avatar/` (MakeHuman, CC0) et se refabrique avec `scripts/avatar3d/`.
 
 ## Avancement
 

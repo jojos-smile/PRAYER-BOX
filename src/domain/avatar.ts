@@ -1,3 +1,5 @@
+import type { Avatar3D } from './avatar3d';
+
 export type Sex = 'homme' | 'femme';
 export type Skin = 'claire' | 'metisse' | 'noire';
 export type HairColor = 'noir' | 'brun' | 'chatain' | 'blond';
@@ -14,6 +16,20 @@ export interface AvatarConfig {
   beard: Beard;
   /** Facultatif : les avatars créés avant cette option ont les yeux marron. */
   eyeColor?: EyeColor;
+  /** Personnage 3D ; absent des avatars créés avant l'éditeur 3D. */
+  v3d?: Avatar3D;
+  /** Portrait du personnage 3D, en petite image JPEG intégrée. */
+  portrait?: string;
+}
+
+const MAX_PORTRAIT = 40000;
+/**
+ * Portrait affichable, ou null. Les avatars des autres membres d'un salon viennent du réseau :
+ * seule une petite image intégrée est acceptée, jamais une adresse externe.
+ */
+export function portraitOf(cfg: AvatarConfig): string | null {
+  const p = cfg.portrait;
+  return typeof p === 'string' && p.length <= MAX_PORTRAIT && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p) ? p : null;
 }
 
 export const EYE_COLORS: { id: EyeColor; label: string; color: string }[] = [
