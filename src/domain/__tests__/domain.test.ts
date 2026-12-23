@@ -325,8 +325,8 @@ describe('paramètres', () => {
 import { TUTORIAL_STEPS } from '../tutorial';
 
 describe('tutoriel', () => {
-  it('compte exactement 8 étapes, toutes renseignées', () => {
-    expect(TUTORIAL_STEPS).toHaveLength(8);
+  it('compte exactement 9 étapes, toutes renseignées', () => {
+    expect(TUTORIAL_STEPS).toHaveLength(9);
     for (const s of TUTORIAL_STEPS) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.body.length).toBeGreaterThan(0);

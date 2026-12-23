@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { BowlIcon, CalendarIcon, WheelIcon } from './TabIcons';
+import { BowlIcon, CalendarIcon, InviteIcon, WheelIcon } from './TabIcons';
 
 /** « Mes sujets » : l'icône bouge de gauche à droite pendant 2 secondes à chaque appui. */
 export function SwayingBowlIcon({ color, trigger }: { color: string; trigger: number }) {
@@ -31,6 +31,21 @@ export function SpinningWheelIcon({ color, trigger }: { color: string; trigger: 
   return (
     <Animated.View style={style}>
       <WheelIcon color={color} />
+    </Animated.View>
+  );
+}
+
+/** « Invitation » : l'icône fait signe (trois petits bonds) à chaque appui. */
+export function WavingInviteIcon({ color, trigger }: { color: string; trigger: number }) {
+  const y = useSharedValue(0);
+  useEffect(() => {
+    if (!trigger) return;
+    y.value = withSequence(...Array.from({ length: 6 }, (_, i) => withTiming(i % 2 ? 0 : 1, { duration: 180, easing: Easing.inOut(Easing.quad) })));
+  }, [trigger, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * y.value }, { scale: 1 + 0.1 * y.value }] }));
+  return (
+    <Animated.View style={style}>
+      <InviteIcon color={color} />
     </Animated.View>
   );
 }
