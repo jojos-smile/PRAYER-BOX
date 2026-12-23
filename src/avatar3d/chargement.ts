@@ -18,6 +18,12 @@ export async function loadAvatarAssets(): Promise<AvatarAssets> {
   return { body, hair, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
 }
 
+/** Contexte graphique sans vue, pour refaire un portrait en arrière-plan. */
+export async function openHeadless(): Promise<{ gl: GL; close: () => void }> {
+  const gl = await GLView.createContextAsync();
+  return { gl: gl as unknown as GL, close: () => { GLView.destroyContextAsync(gl).catch(() => {}); } };
+}
+
 /** Lit un tampon carré et le renvoie en image JPEG intégrée. */
 export async function framebufferToJpeg(gl: GL, framebuffer: WebGLFramebuffer, size: number): Promise<string> {
   const shot = await GLView.takeSnapshotAsync(gl as never, { framebuffer, rect: { x: 0, y: 0, width: size, height: size }, format: 'jpeg', compress: 0.8 });

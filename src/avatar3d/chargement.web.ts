@@ -12,6 +12,12 @@ export async function loadAvatarAssets(): Promise<AvatarAssets> {
   return { body, hair, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
 }
 
+export async function openHeadless(): Promise<{ gl: GL; close: () => void }> {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) throw new Error('WebGL 2 indisponible');
+  return { gl: gl as GL, close: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
+}
+
 export async function framebufferToJpeg(gl: GL, framebuffer: WebGLFramebuffer, size: number): Promise<string> {
   const px = new Uint8Array(size * size * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);

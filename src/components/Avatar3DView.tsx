@@ -1,13 +1,13 @@
 import { GLView } from 'expo-gl';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, StyleSheet, Text, View } from 'react-native';
-import { framebufferToJpeg, loadAvatarAssets } from '../avatar3d/chargement';
+import { loadAvatarAssets } from '../avatar3d/chargement';
+import { takePortrait } from '../avatar3d/portrait';
 import { AvatarRenderer, GL, VIEWS } from '../avatar3d/rendu';
 import { Avatar3D, clamp01, to2D } from '../domain/avatar3d';
 import { colors } from '../theme';
 import { Avatar } from './Avatar';
 
-const PORTRAIT = 144;
 const IDLE_MS = 33;
 export type ViewName = keyof typeof VIEWS;
 
@@ -93,7 +93,7 @@ export const Avatar3DView = forwardRef<Avatar3DHandle, { avatar: Avatar3D; initi
       if (!r || !gl) return null;
       try {
         r.setAvatar(current.current);
-        return await framebufferToJpeg(gl, r.portrait(PORTRAIT), PORTRAIT);
+        return await takePortrait(gl, r);
       } catch (e) {
         console.warn('Portrait', e);
         return null;

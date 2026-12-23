@@ -62,8 +62,12 @@ describe('avatar 3D', () => {
 
   it('n’affiche qu’un petit portrait intégré, jamais une adresse externe', () => {
     const cfg = to2D(DEFAULT_3D.femme);
-    expect(portraitOf({ ...cfg, portrait: 'data:image/jpeg;base64,AAAA' })).toBeTruthy();
-    for (const portrait of ['https://exemple.com/a.jpg', 'data:image/svg+xml;base64,AAAA', `data:image/jpeg;base64,${'A'.repeat(50000)}`]) expect(portraitOf({ ...cfg, portrait })).toBeNull();
+    const rnd = seeded(3), chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const photo = Array.from({ length: 6000 }, () => chars[Math.floor(rnd() * 64)]).join('');
+    expect(portraitOf({ ...cfg, portrait: `data:image/jpeg;base64,${photo}` })).toBeTruthy();
+    // Image unie : fin de fichier répétitive, comme les portraits blancs enregistrés par erreur sur iPhone.
+    expect(portraitOf({ ...cfg, portrait: `data:image/jpeg;base64,${photo.slice(0, 800)}${'KKKKACiiigAooooA'.repeat(20)}/9k=` })).toBeNull();
+    for (const portrait of ['https://exemple.com/a.jpg', `data:image/svg+xml;base64,${photo}`, `data:image/jpeg;base64,${photo.repeat(11)}`]) expect(portraitOf({ ...cfg, portrait })).toBeNull();
   });
 });
 

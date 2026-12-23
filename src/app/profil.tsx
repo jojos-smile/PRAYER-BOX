@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, usePreventRemove } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar3DHandle, Avatar3DView, ViewName } from '../components/Avatar3DView';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Slider } from '../components/Slider';
 import {
   Avatar3D, BROW_SHAPES, commit, DEFAULT_3D, EARS, EYE_COLORS_3D, EYE_SHAPES, FACES, FACIAL_HAIRS, from2D, hairColorOf, HAIR_GRADIENT, hairToneName, HAIR_STYLES,
@@ -57,6 +58,14 @@ function Editor() {
   const trimmed = name.trim();
   const valid = trimmed.length > 0;
 
+  const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const changed = history.past.length > 0 || draft != null || name !== (profile?.firstName ?? '');
+  // Seuls « Enregistrer » et « Annuler » font sortir, y compris avec le bouton retour d'Android.
+  usePreventRemove(editing && !leaving, () => cancel());
+  useEffect(() => { if (leaving) router.back(); }, [leaving]);
+  const cancel = () => { if (changed) setAsking(true); else setLeaving(true); };
+
   const save = async () => {
     if (!valid || saving) return;
     setSaving(true);
@@ -66,7 +75,7 @@ function Editor() {
       avatar: { ...to2D(a), v3d: a, ...(portrait ? { portrait } : {}) },
       createdAt: profile?.createdAt ?? new Date().toISOString(),
     });
-    if (editing) router.back();
+    if (editing) setLeaving(true);
     else router.replace('/');
   };
 
@@ -175,7 +184,7 @@ function Editor() {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        {editing ? <IconButton label="Annuler" onPress={() => router.back()} /> : <View style={{ width: 8 }} />}
+        <View style={{ width: 8 }} />
         <Text style={styles.title} numberOfLines={1}>{editing ? 'Modifier mon avatar' : 'Crée ton avatar'}</Text>
         <IconButton label="↺" hint="Annuler la dernière modification" disabled={history.past.length === 0} onPress={() => { setDraft(null); setHistory(undo); }} />
         <IconButton label="↻" hint="Refaire la dernière modification" disabled={history.future.length === 0} onPress={() => { setDraft(null); setHistory(redo); }} />
@@ -206,7 +215,7 @@ function Editor() {
               );
             })}
           </ScrollView>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} scrollEnabled={draft == null} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {panel}
             <View style={[styles.row, { marginTop: 10 }]}>
               <Chip label="Avatar aléatoire" selected={false} onPress={() => apply(random3D(a.sex))} />
@@ -219,10 +228,17 @@ function Editor() {
                 <Text style={styles.missing}>Il manque ton prénom : ajoute-le dans « Apparence générale ».</Text>
               </Pressable>
             )}
-            <Button label={saving ? 'Enregistrement…' : 'Enregistrer mon avatar'} onPress={save} disabled={!valid || saving} />
+            <View style={styles.actions}>
+              {editing && <Button label="Annuler" variant="ghost" onPress={cancel} disabled={saving} style={styles.cancel} />}
+              <Button label={saving ? 'Enregistrement…' : 'Enregistrer mon avatar'} onPress={save} disabled={!valid || saving} style={styles.save} />
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={asking} title="Annuler les modifications ?" body="Tu retrouveras l’avatar que tu avais enregistré avant."
+        confirm="Oui, tout annuler" cancel="Continuer à modifier" onConfirm={() => { setAsking(false); setLeaving(true); }} onCancel={() => setAsking(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -268,6 +284,9 @@ const styles = StyleSheet.create({
   tabTextOn: { color: colors.text, fontWeight: '800' },
   content: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20 },
   footer: { paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.beige },
+  actions: { flexDirection: 'row' },
+  cancel: { paddingHorizontal: 18, marginRight: 10 },
+  save: { flex: 1, paddingHorizontal: 12 },
   missing: { color: colors.danger, textAlign: 'center', marginBottom: 8, fontSize: 13 },
   label: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 8, marginTop: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },

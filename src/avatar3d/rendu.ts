@@ -4,7 +4,7 @@ import { Mat4, lookAt, multiply, normalize3, ortho, perspective, rotationY } fro
 import * as S from './shaders';
 
 /** Contexte WebGL 2 du navigateur ou d'expo-gl. */
-export type GL = WebGL2RenderingContext & { endFrameEXP?: () => void };
+export type GL = WebGL2RenderingContext & { endFrameEXP?: () => void; flushEXP?: () => void };
 export interface AvatarAssets {
   body: Uint8Array;
   hair: Uint8Array;
@@ -432,7 +432,10 @@ export class AvatarRenderer {
     }
   }
 
-  /** Portrait carré (tête et épaules) dans un petit tampon hors écran, prêt à être lu. */
+  /**
+   * Portrait carré (tête et épaules) dans un petit tampon hors écran, prêt à être lu.
+   * Lève une erreur si l'image est restée vide, pour ne jamais enregistrer un portrait blanc.
+   */
   portrait(size: number): WebGLFramebuffer {
     const g = this.gl, big = 512;
     const targetOf = (side: number, depth: boolean) => {
@@ -471,6 +474,15 @@ export class AvatarRenderer {
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.deleteFramebuffer(large.fb); g.deleteTexture(large.tex); g.deleteRenderbuffer(large.rb);
+    // expo-gl garde les commandes en attente ; la capture native, elle, lit le tampon sans les attendre.
+    g.flushEXP?.();
+    const row = new Uint8Array(size * 4);
+    g.bindFramebuffer(g.FRAMEBUFFER, this.portraitFb);
+    g.readPixels(0, size >> 1, size, 1, g.RGBA, g.UNSIGNED_BYTE, row);
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    let min = 255, max = 0;
+    for (let i = 0; i < row.length; i += 4) { min = Math.min(min, row[i]); max = Math.max(max, row[i]); }
+    if (max - min < 12) throw new Error('Portrait vide');
     return this.portraitFb;
   }
 
