@@ -14,8 +14,8 @@ async function local(module: number): Promise<Asset> {
 export async function loadAvatarAssets(): Promise<AvatarAssets> {
   const read = async (module: number) => new File((await local(module)).localUri!).bytes();
   const names = Object.keys(AVATAR_FILES.textures) as TextureName[];
-  const [body, hair, ...images] = await Promise.all([read(AVATAR_FILES.body), read(AVATAR_FILES.hair), ...names.map((n) => local(AVATAR_FILES.textures[n]))]);
-  return { body, hair, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
+  const [body, hair, clothes, ...images] = await Promise.all([read(AVATAR_FILES.body), read(AVATAR_FILES.hair), read(AVATAR_FILES.clothes), ...names.map((n) => local(AVATAR_FILES.textures[n]))]);
+  return { body, hair, clothes, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
 }
 
 /** Contexte graphique sans vue, pour refaire un portrait en arrière-plan. */

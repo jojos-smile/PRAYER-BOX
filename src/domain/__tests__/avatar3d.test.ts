@@ -1,11 +1,12 @@
 // @ts-expect-error Node n’est présent que pendant les tests ; ses types ne sont pas installés.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BodyShape, HairShape } from '../../avatar3d/forme';
+import { BodyShape, HairShape, WardrobeShape } from '../../avatar3d/forme';
 import { AvatarConfig, isValidAvatar, portraitOf } from '../avatar';
 import {
-  Avatar3D, commit, DEFAULT_3D, FACES, from2D, gradientAt, HAIR_STYLES, historyOf, morphWeights, normalize3D, random3D, redo, rgbToHex, SKIN_GRADIENT, to2D, undo, withSex3D,
+  Avatar3D, commit, DEFAULT_3D, FACES, from2D, gradientAt, HAIR_STYLES, historyOf, morphWeights, normalize3D, isSameAvatar, random3D, redo, rgbToHex, SKIN_GRADIENT, summaryOf, to2D, undo, withSex3D,
 } from '../avatar3d';
+import { CLOTH_COLORS, clothingSlots, WARDROBE, wear, wornPieces } from '../vetements';
 
 const bin = (name: string) => new Uint8Array(readFileSync(`assets/avatar/${name}`));
 /** Générateur reproductible. */
@@ -112,5 +113,60 @@ describe('modèle 3D', () => {
       const idx = hair.pack.get(hair.mesh(style).idx) as Uint16Array;
       expect(idx.reduce((m, v) => Math.max(m, v), 0)).toBeLessThan(hair.mesh(style).n);
     }
+  });
+});
+
+describe('garde-robe', () => {
+  it('respecte le nombre de modèles et les 8 couleurs demandées', () => {
+    expect(CLOTH_COLORS).toHaveLength(8);
+    for (const [sex, slots] of [['homme', ['top', 'jacket', 'bottom', 'shoes']], ['femme', ['dress', 'top', 'bottom', 'shoes']]] as const) {
+      for (const slot of slots) expect(WARDROBE[sex][slot]!.items.filter((g) => slot === 'jacket' || g.piece)).toHaveLength(5);
+    }
+  });
+
+  it('une robe et un ensemble haut-bas ne sont jamais portés ensemble', () => {
+    const base = DEFAULT_3D.femme;
+    const dressed = { ...base, ...wear('femme', 'dress', 'longue') };
+    expect(wornPieces('femme', dressed).map((p) => p.slot)).toEqual(['dress', 'shoes']);
+    const back = { ...dressed, ...wear('femme', 'top', 'long') };
+    expect(wornPieces('femme', back).map((p) => p.slot)).toEqual(['top', 'bottom', 'shoes']);
+  });
+
+  it('changer de couleur ne change pas le modèle', () => {
+    const a = { ...DEFAULT_3D.homme, ...wear('homme', 'jacket', 'elegante') };
+    expect(wornPieces('homme', { ...a, jacketColor: 'vert' }).map((p) => p.piece)).toEqual(wornPieces('homme', a).map((p) => p.piece));
+  });
+
+  it('chaque modèle existe dans le fichier 3D et suit la morphologie sans valeur invalide', () => {
+    const wardrobe = new WardrobeShape(bin('vetements.bin')), body = new BodyShape(bin('corps.bin'));
+    for (const sex of ['homme', 'femme'] as const) {
+      body.apply(sex === 'homme' ? 'male' : 'female', morphWeights({ ...DEFAULT_3D[sex], weight: 1, height: 0, hips: 1 }));
+      for (const slot of [...clothingSlots(sex), 'shoes'] as const) {
+        for (const g of WARDROBE[sex][slot]!.items) {
+          if (!g.piece) continue;
+          const { positions, floor } = wardrobe.build(g.piece, body);
+          expect(positions.length, g.piece).toBeGreaterThan(300);
+          expect(positions.every(Number.isFinite), g.piece).toBe(true);
+          expect(floor, g.piece).toBeGreaterThan(-12);
+        }
+      }
+    }
+  });
+
+  it('reprend la couleur du haut des avatars enregistrés avant la garde-robe', () => {
+    const { top, topColor, jacket, jacketColor, bottom, bottomColor, shoes, shoesColor, dress, dressColor, ...old } = DEFAULT_3D.homme;
+    expect(normalize3D({ ...old, outfit: 3 })).toMatchObject({ top: 'classique', topColor: 'bleu', jacket: 'aucune' });
+  });
+
+  it('la vérification après enregistrement repère toute différence', () => {
+    const a = random3D('femme', seeded(8));
+    expect(isSameAvatar(JSON.parse(JSON.stringify(a)), a)).toBe(true);
+    expect(isSameAvatar({ ...a, shoesColor: a.shoesColor === 'vert' ? 'noir' : 'vert' }, a)).toBe(false);
+    expect(isSameAvatar(undefined, a)).toBe(false);
+  });
+
+  it('le récapitulatif décrit la tenue portée', () => {
+    expect(summaryOf({ ...DEFAULT_3D.femme, ...wear('femme', 'dress', 'unie') }).vetements).toBe('Classique unie (bleu)');
+    expect(summaryOf(DEFAULT_3D.homme).vetements).toBe('Classique (blanc), Droit (bleu)');
   });
 });

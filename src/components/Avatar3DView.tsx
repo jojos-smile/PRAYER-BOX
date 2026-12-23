@@ -9,11 +9,15 @@ import { colors } from '../theme';
 import { Avatar } from './Avatar';
 
 const IDLE_MS = 33;
+/** Même angle, au plus près de l'angle actuel : le personnage tourne par le plus court chemin. */
+const nearestTurn = (from: number, to: number) => to + Math.round((from - to) / (Math.PI * 2)) * Math.PI * 2;
 export type ViewName = keyof typeof VIEWS;
 
 export interface Avatar3DHandle {
   /** Va vers un angle de vue, en douceur. */
   show: (view: ViewName) => void;
+  /** Tourne vers la face, le profil ou le dos sans changer le cadrage. */
+  turn: (yaw: number) => void;
   zoomBy: (delta: number) => void;
   /** Portrait en image intégrée ; null si le rendu 3D n'est pas disponible. */
   capture: () => Promise<string | null>;
@@ -29,7 +33,7 @@ export const Avatar3DView = forwardRef<Avatar3DHandle, { avatar: Avatar3D; initi
   const current = useRef(avatar);
   current.current = avatar;
   // Vue affichée et vue visée : la première rejoint la seconde à chaque image.
-  const view = useRef({ yaw: VIEWS[initialView].yaw as number, pitch: 0, zoom: VIEWS[initialView].zoom as number });
+  const view = useRef({ yaw: VIEWS[initialView].yaw as number, pitch: 0, zoom: VIEWS[initialView].zoom as number, low: 0 });
   const goal = useRef({ ...view.current });
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export const Avatar3DView = forwardRef<Avatar3DHandle, { avatar: Avatar3D; initi
     const r = renderer.current, gl = context.current;
     if (!r || !gl) return;
     const v = view.current, g = goal.current;
-    v.yaw += (g.yaw - v.yaw) * 0.2; v.pitch += (g.pitch - v.pitch) * 0.2; v.zoom += (g.zoom - v.zoom) * 0.16;
+    v.yaw += (g.yaw - v.yaw) * 0.2; v.pitch += (g.pitch - v.pitch) * 0.2; v.zoom += (g.zoom - v.zoom) * 0.16; v.low += (g.low - v.low) * 0.16;
     const t = now / 1000, cycle = t % 4.3;
     r.setAvatar(current.current);
     r.setBlink(cycle < 0.22 ? Math.sin((cycle / 0.22) * Math.PI) : 0);
@@ -65,7 +69,7 @@ export const Avatar3DView = forwardRef<Avatar3DHandle, { avatar: Avatar3D; initi
         if (!alive.current) return;
         frame.current = requestAnimationFrame(loop);
         const v = view.current, g = goal.current;
-        const moving = shown !== current.current || Math.abs(g.yaw - v.yaw) + Math.abs(g.zoom - v.zoom) + Math.abs(g.pitch - v.pitch) > 0.002;
+        const moving = shown !== current.current || Math.abs(g.yaw - v.yaw) + Math.abs(g.zoom - v.zoom) + Math.abs(g.pitch - v.pitch) + Math.abs(g.low - v.low) > 0.002;
         // Pleine cadence pendant une action, moitié moins au repos pour ménager la batterie.
         if (!moving && now - last < IDLE_MS) return;
         last = now; shown = current.current;
@@ -82,11 +86,10 @@ export const Avatar3DView = forwardRef<Avatar3DHandle, { avatar: Avatar3D; initi
 
   useImperativeHandle(ref, () => ({
     show: (name) => {
-      const full = Math.PI * 2;
-      // Rejoint l'angle par le plus court chemin.
-      const target = VIEWS[name].yaw + Math.round((goal.current.yaw - VIEWS[name].yaw) / full) * full;
-      goal.current = { yaw: target, pitch: 0, zoom: VIEWS[name].zoom };
+      const v = VIEWS[name];
+      goal.current = { yaw: nearestTurn(goal.current.yaw, v.yaw), pitch: 0, zoom: v.zoom, low: 'low' in v ? v.low : 0 };
     },
+    turn: (yaw) => { goal.current = { ...goal.current, yaw: nearestTurn(goal.current.yaw, yaw), pitch: 0 }; },
     zoomBy: (d) => { goal.current.zoom = clamp01(goal.current.zoom + d); },
     capture: async () => {
       const r = renderer.current, gl = context.current;

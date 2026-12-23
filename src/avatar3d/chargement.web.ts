@@ -8,8 +8,8 @@ export async function loadAvatarAssets(): Promise<AvatarAssets> {
   const read = async (module: number) => new Uint8Array(await (await fetch(uriOf(module))).arrayBuffer());
   const image = async (module: number) => { const i = new Image(); i.src = uriOf(module); await i.decode(); return i; };
   const names = Object.keys(AVATAR_FILES.textures) as TextureName[];
-  const [body, hair, ...images] = await Promise.all([read(AVATAR_FILES.body), read(AVATAR_FILES.hair), ...names.map((n) => image(AVATAR_FILES.textures[n]))] as const);
-  return { body, hair, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
+  const [body, hair, clothes, ...images] = await Promise.all([read(AVATAR_FILES.body), read(AVATAR_FILES.hair), read(AVATAR_FILES.clothes), ...names.map((n) => image(AVATAR_FILES.textures[n]))] as const);
+  return { body, hair, clothes, textures: Object.fromEntries(names.map((n, i) => [n, images[i]])) as Record<TextureName, unknown> };
 }
 
 export async function openHeadless(): Promise<{ gl: GL; close: () => void }> {

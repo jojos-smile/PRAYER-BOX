@@ -6,7 +6,9 @@ from PIL import Image
 b=pickle.load(open('/tmp/avatar3d/out/body.pkl','rb'));p=pickle.load(open('/tmp/avatar3d/out/pack.pkl','rb'))
 R=b['R']['female'];idx=p['idx'];vm=b['vm'];rg={r['name']:r for r in p['ranges']};uvh=p['uvh']
 def tr(n):r=rg[n];return idx[r['start']:r['start']+r['count']].reshape(-1,3)
-Th=tr('tete');Tc=np.r_[Th,tr('corps'),tr('haut'),tr('col')]
+Th=tr('tete');Tc=np.r_[Th,tr('corps')]
+# les cheveux longs passent par-dessus les vêtements : on heurte le mannequin, un peu épaissi
+_g=b['MQ'][0];_m=np.r_[_g[:,[0,1,2]],_g[:,[0,2,3]]]
 eyeY=6.77
 C=np.array([0,eyeY+.12,.40])
 mask=np.array(Image.open('assets/avatar/masque-pilosite.jpg')).astype(float)[...,0]/255
@@ -15,11 +17,12 @@ rng=np.random.default_rng(5)
 def sample(T,n,uv=True):
     a=R[vm[T]];ar=np.linalg.norm(np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0]),axis=1);k=rng.choice(len(T),n,p=ar/ar.sum());r=rng.random((n,2));f=r.sum(1)>1;r[f]=1-r[f];w=np.c_[1-r.sum(1),r]
     N=VN[vm[T[k]]];return (a[k]*w[...,None]).sum(1),(lambda q:q/np.linalg.norm(q,axis=1,keepdims=True))((N*w[...,None]).sum(1)),(uvh[T[k]]*w[...,None]).sum(1)
-t=vm[Tc];VN=np.zeros_like(R);fn=np.cross(R[t[:,1]]-R[t[:,0]],R[t[:,2]]-R[t[:,0]])
+t=np.r_[vm[Tc],_m];VN=np.zeros_like(R);fn=np.cross(R[t[:,1]]-R[t[:,0]],R[t[:,2]]-R[t[:,0]])
 for k in range(3):np.add.at(VN,t[:,k],fn)
 VN/=np.maximum(np.linalg.norm(VN,axis=1,keepdims=True),1e-9)
 # surface de collision (sans oreilles : on lisse en ignorant l'intérieur)
-Sp,Sn,Su=sample(Tc,160000);ST=cKDTree(Sp)
+Sp,Sn,Su=sample(Tc,110000);_vm=vm;vm=np.arange(len(R));_uv=uvh;uvh=np.zeros((len(R),2));Mp,Mn,_u=sample(_m,60000);vm=_vm;uvh=_uv
+Sp=np.r_[Sp,Mp+Mn*.17];Sn=np.r_[Sn,Mn];ST=cKDTree(Sp)
 def dist(P):
     d,k=ST.query(P,k=6);v=((P[:,None]-Sp[k])*Sn[k]).sum(2).mean(1);n=Sn[k].mean(1);return v,n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-6)
 def push(P,m):
@@ -216,7 +219,7 @@ def main():
         nonlocal out
         while len(out)%4:out+=b'\0'
         o=len(out);out+=np.ascontiguousarray(a).tobytes();return [o,int(a.size),{'uint8':'u8','int8':'i8','uint16':'u16','int16':'i16'}[a.dtype.name]]
-    st_=np.unique(vm[Th][smask(uvh[Th].mean(1))>.5]);sh=np.unique(vm[tr('haut')]);kh=cKDTree(R[st_]);ks=cKDTree(R[sh]);H={}
+    st_=np.unique(vm[Th][smask(uvh[Th].mean(1))>.5]);sh=np.unique(_m);kh=cKDTree(R[st_]);ks=cKDTree(R[sh]);H={}
     for n,(M,two) in S.items():
         P,N,U,I,TT=M.cat();P1=P[1];assert len(P1)<65536
         _,a=kh.query(P1,k=2);_,c=ks.query(P1,k=2);w=1-ss(4.75,5.75,P1[:,1]);w=np.round(w*127).astype(int)

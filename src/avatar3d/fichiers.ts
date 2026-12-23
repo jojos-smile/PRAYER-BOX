@@ -1,9 +1,10 @@
 import type { TextureName } from './rendu';
 
 /** Fichiers embarqués ; voir assets/avatar/LICENCE.md pour leur origine. */
-export const AVATAR_FILES: { body: number; hair: number; textures: Record<TextureName, number> } = {
+export const AVATAR_FILES: { body: number; hair: number; clothes: number; textures: Record<TextureName, number> } = {
   body: require('../../assets/avatar/corps.bin'),
   hair: require('../../assets/avatar/cheveux.bin'),
+  clothes: require('../../assets/avatar/vetements.bin'),
   textures: {
     pilosite: require('../../assets/avatar/masque-pilosite.jpg'),
     visage: require('../../assets/avatar/masque-visage.jpg'),
