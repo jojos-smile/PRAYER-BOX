@@ -32,6 +32,7 @@ npm run typecheck  # vérification TypeScript
 - `src/domain/` : règles métier pures et testées (aucune dépendance à l'interface).
 - `src/storage/` : sauvegarde locale persistante (SQLite).
 - `src/components/` : composants visuels (avatar, fond étoilé, boutons…).
+- `src/domain/avatar3d.ts` et `src/avatar3d/` : avatar 3D (réglages, déformations, rendu). Le modèle est dans `assets/avatar/` (MakeHuman, CC0) et se refabrique avec `scripts/avatar3d/`.
 
 ## Avancement
 
@@ -42,4 +43,4 @@ npm run typecheck  # vérification TypeScript
 | 3. Mes défis | Livré |
 | 4. Ma journée | Livré |
 | 5. Paramètres, sécurité, publication | Livré (voir PUBLICATION.md) |
-| 6. Invitation : salons de prière (7 personnes) | Livré (scripts `0008_salons.sql` puis `0009_salons_salle.sql` à exécuter) |
+| 6. Invitation : salons de prière (7 personnes) | Livré (scripts `0008_salons.sql`, `0009_salons_salle.sql` puis `0010_salons_portraits.sql` à exécuter) |

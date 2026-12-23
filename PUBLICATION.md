@@ -141,7 +141,7 @@ TES DONNÉES T'APPARTIENNENT
 ## 6. Avant de soumettre : vérifier
 
 - [ ] Le dépôt GitHub est passé en **privé**.
-- [ ] Les 9 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
+- [ ] Les 10 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
 - [ ] Le lien public de la politique de confidentialité s'ouvre bien dans une fenêtre de navigation privée.
 - [ ] Un compte de test existe et fonctionne.
 - [ ] Tu as testé l'app une dernière fois avec `npx expo start`.
