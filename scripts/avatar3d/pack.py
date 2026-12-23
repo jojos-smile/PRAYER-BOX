@@ -19,22 +19,11 @@ ec=np.array([V[jidx('helper-l-eye')].mean(0),V[jidx('helper-r-eye')].mean(0)]);r
 hi=LP[:,1]>7.278
 uvh[li,0]=(np.abs(LP[:,0])-.18)/.33;uvh[li,1]=np.clip((rr-.155)/np.where(hi,.075,.05),0,1)
 print('cils r',rr.min(),rr.max())
-# encolure : distance signée à la courbe du col (positif = au-dessus, découpé)
-rs=[x for x in ranges if x['name']=='haut'][0];si=np.unique(idx[rs['start']:rs['start']+rs['count']])
-Pm_=(R['male']+R['female'])/2;ny=((PB['male']+PB['female'])/2)[jidx('joint-neck')].mean(0)
-q_=Pm_[vm[si]]-ny-np.array([0,-.12,.16]);d_=np.maximum(.85-np.linalg.norm(q_*[1,.85,1],axis=1),q_[:,1]-.25);uvh[si,0]=np.clip(d_,-1,1);uvh[si,1]=np.arctan2(q_[:,0],q_[:,2])
-# retire les triangles entièrement découpés (ni ombre, ni occlusion)
-a_,b_=rs['start'],rs['start']+rs['count'];tt=idx[a_:b_].reshape(-1,3);tt=tt[(uvh[tt,0]<=0).any(1)];rem=b_-a_-tt.size;idx=np.r_[idx[:a_],tt.ravel(),idx[b_:]];rs['count']=int(tt.size)
-for x in ranges:
-    if x['start']>a_:x['start']-=int(rem)
-# le bord du col est dessiné mais ne porte pas d'ombre (ses triangles sont découpés au rendu)
-tt=idx[a_:a_+rs['count']].reshape(-1,3);e_=(uvh[tt,0]>-.03).any(1);tt=np.r_[tt[~e_],tt[e_]];idx[a_:a_+rs['count']]=tt.ravel();ne=int((~e_).sum()*3)
-ranges.insert(ranges.index(rs)+1,dict(name='col',sex='both',start=a_+ne,count=rs['count']-ne));rs['count']=ne
 # occlusion ambiante
 import trimesh
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 def ao(sex):
-    P=R[sex];t=np.concatenate([idx[x['start']:x['start']+x['count']] for x in ranges if x['sex'] in('both',sex) and x['name'] not in('cils','col')]).reshape(-1,3);t=vm[t]
+    P=R[sex];t=np.concatenate([idx[x['start']:x['start']+x['count']] for x in ranges if x['sex'] in('both',sex) and x['name'] not in('cils',)]).reshape(-1,3);t=vm[t]
     n=vnorm(P,t);m=trimesh.Trimesh(P,t,process=False);I=RayMeshIntersector(m)
     rng=np.random.default_rng(1);K=96;d=rng.normal(size=(K,3));d/=np.linalg.norm(d,axis=1,keepdims=True)
     out=np.zeros(nv);wt=np.zeros(nv);u=np.unique(t)
@@ -84,7 +73,7 @@ if __name__=='__main__':
     h['scalp']=B_.add(msk([0],80));h['beard']=B_.add(msk([1,2],8))
     # cibles : deltas creux
     raw={}
-    exec(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])),'export_body.py')).read().split('# ---- cibles (deltas posés)')[1].split('# ---- yeux')[0].replace('d=S@pose(None,d);T[name]=d','d=pose(None,d);T[name]=np.r_[S@d,Sa@d]'))
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])),'export_body.py')).read().split('# ---- cibles (deltas posés)')[1].split('# ---- yeux')[0].replace('d=S@pose(None,d);T[name]=d','d=pose(None,d);T[name]=np.r_[S@d,Sa@d]').replace('def addp(name,d):T[name]=S@d','def addp(name,d):T[name]=np.r_[S@d,Sa@d]'))
     h=B_.h;h['t']={}
     for k,d in T.items():
         i=np.where(np.abs(d).max(1)>8e-4)[0];m=max(np.abs(d).max(),1e-6);x=d[i]

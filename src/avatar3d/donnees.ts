@@ -10,6 +10,13 @@ export interface BodyHeader {
 export interface HairMeshHeader { n: number; idx: Ref; keys: Ref[]; vol: Ref; volScale: number; nrm: Ref; tan: Ref; uv: Ref; anchor: Ref; weight: Ref; twoSided: boolean }
 export interface HairHeader { q: number; styles: Record<string, HairMeshHeader> }
 
+export interface GarmentHeader {
+  n: number; idx: Ref; anchor: Ref; weight: Ref; off: Ref; aux: Ref;
+  /** Nombre d'indices : tissu porteur d'ombre, puis tissu entier ; le reste est le col. */
+  ombre: number; corps: number;
+}
+export interface WardrobeHeader { q: number; pieces: Record<string, GarmentHeader> }
+
 export type AnyArray = Uint8Array | Int8Array | Uint16Array | Int16Array | Float32Array;
 
 export class Pack<H> {

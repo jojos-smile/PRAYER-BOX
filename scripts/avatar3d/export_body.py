@@ -19,58 +19,15 @@ isarm=w_up>.5
 def cen(Q,P=Pa):return P[Q].mean(1)
 at=armt(Pa)
 keepv=np.ones(N,bool)
-hid=(~isarm)&(Pa[:,1]<neck-1.05)&(Pa[:,1]>knee+.6)
+# le décolleté reste visible devant (cols ouverts, encolures en V)
+hid=(~isarm)&(Pa[:,1]<neck-1.05-.75*(Pa[:,2]>.3)*(np.abs(Pa[:,0])<.95))&(Pa[:,1]>knee+.6)
 hid|=isarm&(at<.42)
 kb=~hid[Qb].all(1)
 body=(Qb[kb],Tb[kb])
-# ---- vêtements depuis le « collant » lissé de MakeHuman
-Qt,_=quads('helper-tights'); ct=cen(Qt); wa=w_up[Qt].mean(1); ca=armt(Pa)[Qt].mean(1)
-arm=wa>.5
-shirt=Qt[((~arm)&(ct[:,1]>pelv-.5))|(arm&(ca<.66))]
-pants=Qt[(~arm)&(ct[:,1]<pelv-.1)&(ct[:,1]>ankle+.12)]
-shoes=Qt[(~arm)&(ct[:,1]<ankle+.45)]
-Qs,_=quads('helper-skirt')
-def garment(Q,loose,it,levels=1,rim=.06,hem=None):
-    S,q=sub(Q); 
-    S=smooth(S,q,it,.5,None)
-    for _ in range(levels):S,q=catmull(S,q)
-    off={}
-    for s,P in PB.items():
-        p=S@P;n=vnorm(p,tri(q));off[s]=n*loose(p,S@Pa,S@w_up)[:,None]
-        # épaissit doucement
-        b=boundary(q)
-    if hem is not None:   # ourlet du bas bien droit
-        r_=S@Pa; sel=b&(r_[:,1]<hem+.75)&(S@w_up<.3); 
-        for s,P in PB.items():
-            p=S@P; y0=np.median(p[sel,1]); near=np.exp(-np.clip(p[:,1]-y0,0,9)/.35)*(S@w_up<.3)
-            # décale chaque colonne pour amener son bord à la même hauteur
-            t=cKDTree(p[sel][:,[0,2]]); d,k=t.query(p[:,[0,2]],k=4); dy=(y0-p[sel,1])[k].mean(1); dy[sel]=(y0-p[sel,1]); off[s][:,1]+=dy*np.where(sel,1,near)
-    # jamais sous la peau : repousse le tissu au-dessus du corps
-    Qb_=quads('body')[0]; bv=np.unique(Qb_)
-    for s,P in PB.items():
-        nb=vnorm(P,tri(Qb_)); tb=cKDTree(P[bv])
-        for _ in range(3):
-            p=S@P+off[s]; d,k=tb.query(p,k=5); h=((p[:,None]-P[bv][k])*nb[bv][k]).sum(2).mean(1); n=nb[bv][k].mean(1); n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9
-            off[s]=off[s]+n*(np.maximum(.055-h,0)*(h>-.5)*(d[:,0]<.6))[:,None]
-    # ourlet : double le bord vers l'intérieur
-    from collections import Counter
-    c=Counter(tuple(sorted((x[k],x[(k+1)%4]))) for x in q for k in range(4));be=[(x[k],x[(k+1)%4]) for x in q for k in range(4) if c[tuple(sorted((x[k],x[(k+1)%4])))]==1]
-    bi=np.unique(np.array(be));m={v:i+S.shape[0] for i,v in enumerate(bi)}
-    S2=sp.vstack([S,S[bi]]).tocsr();o2={}
-    for s,P in PB.items():
-        p=S@P;n=vnorm(p,tri(q));o2[s]=np.r_[off[s],off[s][bi]-n[bi]*rim*1.6]
-    q2=np.r_[q,np.array([[b,a,m[a],m[b]] for a,b in be])]
-    return S2,q2,o2
-def sst(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
-def l_shirt(p,r,w):
-    t=armt(r);o=.07+(.10*sst(neck-1.0,pelv+.8,r[:,1])+.17*sst(pelv+1.0,pelv-.4,r[:,1]))*(w<.5)
-    return o+(w>.3)*(.10+.12*sst(.1,.65,t))
-def l_pants(p,r,w): return .07+.13*sst(pelv-.9,knee+1,r[:,1])+.10*sst(knee,ankle,r[:,1])
-def l_shoes(p,r,w): return .06+.05*sst(ankle,ankle-.6,r[:,1])
-parts.append(('peau','both',*[None]*3))
-shoeS=garment(shoes,l_shoes,5,1)
-G_=[('haut','both',garment(shirt,l_shirt,4,hem=pelv-.62)),('pantalon','male',garment(pants,l_pants,6)),('jupe','female',garment(Qs[cen(Qs)[:,1]<pelv-.22],lambda p,r,w:np.full(len(p),.03),1)),('chaussures','both',shoeS)]
-# semelle : aplatit le dessous des chaussures (fait au rendu par min(y))
+# ---- mannequin : collant et jupe de MakeHuman, lissés. Jamais affiché : les vêtements s'y accrochent.
+def mannequin(g,it):
+    S,q=sub(quads(g)[0]);return smooth(S,q,it,.5),q
+MANN=[mannequin('helper-tights',4),mannequin('helper-skirt',6)]
 # ---- cils
 lash=[quads(g) for g in G if 'eyelashes' in g]
 # ---- pool
@@ -82,9 +39,8 @@ S,q=sub(body[0]);bo=add(S,None);Qbody=q+bo
 Lq=[];Lt=[]
 for a,t in lash:
     S,q=sub(a);b=add(S,None);Lq.append(q+b);Lt.append(t)
-G2=[]
-for n,sx,(S,q,of) in G_:
-    b=add(S,of);G2.append((n,sx,q+b))
+MQ=[]
+for S,q in MANN:MQ.append(q+add(S,None))
 S=sp.vstack(rows).tocsr();off={s:np.concatenate(o[s]) for s in o}
 R={s:S@PB[s]+off[s] for s in PB}
 for s in R: print(s,R[s].min(0),R[s].max(0),nv)
@@ -103,12 +59,12 @@ def emit(name,sx,Q,T):
         idx.extend([c[0],c[1],c[2],c[0],c[2],c[3]])
     ranges.append(dict(name=name,sex=sx,start=st,count=len(idx)-st))
 emit('peau','both',Qbody,body[1]); emit('cils','both',np.concatenate(Lq),np.concatenate(Lt))
-for n,sx,q in G2:emit(n,sx,q,None)
 vm=np.array(vm);uv=np.array(uv);idx=np.array(idx);print('gpu verts',len(vm),'tris',len(idx)//3,[(r['name'],r['count']//3) for r in ranges])
 # ---- cibles (deltas posés)
 T={}
 def addt(name,d):
     d=S@pose(None,d);T[name]=d
+def addp(name,d):T[name]=S@d
 def tg(*n,k=1):return sum(tgt(x) for x in n)*k
 def lr(n):return tgt(n.replace('#','l'))+tgt(n.replace('#','r'))
 mw={}
@@ -140,12 +96,23 @@ for k in('incr','decr'):
     addt(f'membres-gras-{k}',sum(lr(f'legs/#-{x}-fat-{k}') for x in('upperleg','lowerleg'))+sum(lr(f'arms/#-{x}-fat-{k}') for x in('upperarm','lowerarm')))
     addt(f'membres-muscle-{k}',sum(lr(f'legs/#-{x}-muscle-{k}') for x in('upperleg','lowerleg'))+sum(lr(f'arms/#-{x}-muscle-{k}') for x in('upperarm','lowerarm'))+tgt(f'torso/torso-muscle-pectoral-{k}')+tgt(f'torso/torso-muscle-dorsi-{k}'))
     addt(f'bust-circ-{k}',tgt(f'torso/measure-bust-circ-{k}'));addt(f'neck-circ-{k}',tgt(f'neck/measure-neck-circ-{k}'))
+# pied cambré pour les chaussures à talons : la cheville pivote, les orteils restent à plat
+TALON=30
+def cambre(P):
+    X=np.zeros_like(P)
+    for s in'LR':
+        l=s.lower();ft=wsum(chain('foot.'+s))/tot;te=wsum(sum([chain(b) for b in rig if b.startswith('toe') and b.endswith('.'+s) and '-1.' in b],[]))/tot
+        A=P[jidx(f'joint-{l}-ankle')].mean(0);R=rot([1,0,0],TALON);X+=ft[:,None]*((P-A)@R.T+A-P)
+        J=np.mean([P[jidx(f'joint-{l}-toe-{k}-1')].mean(0) for k in(1,2,3,4,5)],0);J2=(J-A)@R.T+A
+        Y=(P-A)@R.T+A;R2=rot([1,0,0],-TALON);X+=te[:,None]*((Y-J2)@R2.T+J2-Y)
+    return X
+talon_male,talon_female=cambre(PB['male']),cambre(PB['female'])
 addt('ventre',tgt('stomach/stomach-pregnant-incr'));addt('double-menton',tgt('neck/neck-double-incr'))
-addt('blink',tgt('eyeBlinkLeft')+tgt('eyeBlinkRight'));addt('smile',tgt('mouthSmileLeft')+tgt('mouthSmileRight'));addt('browup',tgt('browInnerUp'))
+addp('talons',talon_female);addt('blink',tgt('eyeBlinkLeft')+tgt('eyeBlinkRight'));addt('smile',tgt('mouthSmileLeft')+tgt('mouthSmileRight'));addt('browup',tgt('browInnerUp'))
 for k in T:
     m=np.abs(T[k]).max()
     if m<1e-4 or m>9:print('!!',k,m)
 # ---- yeux : centre = moyenne des sommets de l'œil. On ajoute des sommets virtuels (6 par œil)
 np.savez('/tmp/avatar3d/out/body.npz',Rm=R['male'],Rf=R['female'],vm=vm,uv=uv,idx=idx,offm=off['male'],offf=off['female'])
-import pickle;pickle.dump(dict(T=T,ranges=ranges,S=S,off=off,R=R,vm=vm,uv=uv,idx=idx,PB=PB),open('/tmp/avatar3d/out/body.pkl','wb'))
+import pickle;pickle.dump(dict(MQ=MQ,nv=nv,T=T,ranges=ranges,S=S,off=off,R=R,vm=vm,uv=uv,idx=idx,PB=PB),open('/tmp/avatar3d/out/body.pkl','wb'))
 sz=sum((np.abs(d).max(1)>8e-4).sum() for d in T.values());print(len(T),'cibles, taille Mo',sz*8/1e6)

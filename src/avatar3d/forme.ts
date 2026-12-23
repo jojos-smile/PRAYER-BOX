@@ -1,5 +1,5 @@
 import type { Weights } from '../domain/avatar3d';
-import { AnyArray, BodyHeader, HairHeader, HairMeshHeader, Pack, Range } from './donnees';
+import { AnyArray, BodyHeader, GarmentHeader, HairHeader, HairMeshHeader, Pack, Range, WardrobeHeader } from './donnees';
 
 type BodySex = 'male' | 'female';
 
@@ -105,13 +105,46 @@ export class BodyShape {
     return [p[o], p[o + 1], p[o + 2]];
   }
 
-  /** Limites verticales du personnage (sol sous les chaussures, sommet du crâne). */
-  extent(): { floor: number; top: number } {
-    let floor = 1e9, top = -1e9;
-    const shoes = this.range('chaussures'), head = this.range('tete'), p = this.positions;
-    for (let i = shoes.start; i < shoes.start + shoes.count; i++) floor = Math.min(floor, p[this.tris[i] * 3 + 1]);
+  /** Sommet du crâne. */
+  top(): number {
+    let top = -1e9;
+    const head = this.range('tete'), p = this.positions;
     for (let i = head.start; i < head.start + head.count; i++) top = Math.max(top, p[this.tris[i] * 3 + 1]);
-    return { floor, top };
+    return top;
+  }
+}
+
+/** Vêtements accrochés au mannequin caché du corps : chacun suit la morphologie sans être recalculé à la main. */
+export class WardrobeShape {
+  readonly pack: Pack<WardrobeHeader>;
+  constructor(bytes: Uint8Array) { this.pack = new Pack<WardrobeHeader>(bytes); }
+
+  mesh(piece: string): GarmentHeader {
+    const m = this.pack.header.pieces[piece];
+    if (!m) throw new Error(`Vêtement absent du modèle : ${piece}`);
+    return m;
+  }
+
+  /** Positions et normales de la pièce, et son point le plus bas. */
+  build(piece: string, body: BodyShape): { positions: Float32Array; normals: Float32Array; floor: number } {
+    const m = this.mesh(piece), q = this.pack.header.q, p = body.positions, out = new Float32Array(m.n * 3), nor = new Float32Array(m.n * 3);
+    const anchor = this.pack.get(m.anchor), weight = this.pack.get(m.weight), off = this.pack.get(m.off), idx = this.pack.get(m.idx);
+    let floor = 1e9;
+    for (let o = 0; o < out.length; o += 3) {
+      const a = anchor[o] * 3, b = anchor[o + 1] * 3, c = anchor[o + 2] * 3, wa = weight[o], wb = weight[o + 1], wc = weight[o + 2], k = 1 / (wa + wb + wc);
+      out[o] = (p[a] * wa + p[b] * wb + p[c] * wc) * k + off[o] * q;
+      const y = (p[a + 1] * wa + p[b + 1] * wb + p[c + 1] * wc) * k + off[o + 1] * q;
+      out[o + 1] = y;
+      out[o + 2] = (p[a + 2] * wa + p[b + 2] * wb + p[c + 2] * wc) * k + off[o + 2] * q;
+      if (y < floor) floor = y;
+    }
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+      const ux = out[b] - out[a], uy = out[b + 1] - out[a + 1], uz = out[b + 2] - out[a + 2], vx = out[c] - out[a], vy = out[c + 1] - out[a + 1], vz = out[c + 2] - out[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      nor[a] += nx; nor[a + 1] += ny; nor[a + 2] += nz; nor[b] += nx; nor[b + 1] += ny; nor[b + 2] += nz; nor[c] += nx; nor[c + 1] += ny; nor[c + 2] += nz;
+    }
+    return { positions: out, normals: nor, floor };
   }
 }
 

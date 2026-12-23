@@ -1,4 +1,5 @@
 import type { AvatarConfig, Beard, EyeColor, HairColor, Sex, Skin } from './avatar';
+import { CLOTH_COLORS, ClothColor, clothingSlots, colorKey, DEFAULT_OUTFIT, garmentOf, normalizeOutfit, Outfit, WARDROBE } from './vetements';
 
 /**
  * Avatar 3D : caractéristiques choisies par l'utilisateur et leur traduction en déformations
@@ -18,7 +19,7 @@ export type Scar = 'aucune' | 'sourcil' | 'joue' | 'menton';
 export type HairStyle =
   | 'rase' | 'court' | 'degrade' | 'crepus' | 'afro' | 'boucle' | 'ondule' | 'raie' | 'nattes' | 'tresses' | 'long' | 'chignon' | 'carre' | 'lisse' | 'queue';
 
-export interface Avatar3D {
+export interface Avatar3D extends Outfit {
   v: 1;
   sex: Sex;
   skinTone: number;
@@ -52,8 +53,6 @@ export interface Avatar3D {
   wrinkles: number;
   ears: Ears;
   bodyHair: number;
-  /** Couleur du haut (indice dans OUTFIT_COLORS). */
-  outfit: number;
 }
 
 export interface Option<T> { id: T; label: string }
@@ -116,11 +115,8 @@ export const FACIAL_HAIRS: Option<FacialHair>[] = [
 export const SCARS: Option<Scar>[] = [
   { id: 'aucune', label: 'Aucune' }, { id: 'sourcil', label: 'Sourcil' }, { id: 'joue', label: 'Joue' }, { id: 'menton', label: 'Menton' },
 ];
-export const OUTFIT_COLORS: (Option<number> & { color: string })[] = [
-  { id: 0, label: 'Blanc', color: '#EDEAE2' }, { id: 1, label: 'Beige', color: '#D8C6A4' }, { id: 2, label: 'Sauge', color: '#8FA67C' },
-  { id: 3, label: 'Bleu nuit', color: '#2F3D63' }, { id: 4, label: 'Bordeaux', color: '#7B2E36' }, { id: 5, label: 'Or', color: '#C9A227' },
-  { id: 6, label: 'Rose', color: '#D79AA5' }, { id: 7, label: 'Noir', color: '#2A2A2C' },
-];
+/** Couleurs du haut avant la garde-robe, par indice. */
+const LEGACY_OUTFIT: ClothColor[] = ['blanc', 'beige', 'vert', 'bleu', 'bordeaux', 'beige', 'bordeaux', 'noir'];
 
 /** Dégradés continus des curseurs : [position, couleur]. */
 export type Gradient = [number, string][];
@@ -176,8 +172,8 @@ const COMMON = {
   moles: 0, freckles: 0, wrinkles: 0, ears: 'normales' as const, bodyHair: 0,
 };
 export const DEFAULT_3D: Record<Sex, Avatar3D> = {
-  homme: { ...COMMON, sex: 'homme', face: 'ovale', skinTone: 0.62, hairStyle: 'degrade', browThickness: 0.6, muscle: 0.55, outfit: 0 },
-  femme: { ...COMMON, sex: 'femme', face: 'ovale', skinTone: 0.52, hairStyle: 'boucle', browThickness: 0.42, muscle: 0.45, outfit: 1 },
+  homme: { ...COMMON, sex: 'homme', face: 'ovale', skinTone: 0.62, hairStyle: 'degrade', browThickness: 0.6, muscle: 0.55, ...DEFAULT_OUTFIT.homme },
+  femme: { ...COMMON, sex: 'femme', face: 'ovale', skinTone: 0.52, hairStyle: 'boucle', browThickness: 0.42, muscle: 0.45, ...DEFAULT_OUTFIT.femme },
 };
 
 const inList = <T,>(list: Option<T>[], id: unknown): id is T => list.some((o) => o.id === id);
@@ -201,7 +197,7 @@ export function normalize3D(raw: unknown): Avatar3D | null {
     beard: r.sex === 'homme' ? pick(FACIAL_HAIRS, r.beard, d.beard) : 'aucune', scar: pick(SCARS, r.scar, d.scar),
     moles: typeof r.moles === 'number' && Number.isFinite(r.moles) ? Math.max(0, Math.min(5, Math.round(r.moles))) : 0,
     freckles: n('freckles'), wrinkles: n('wrinkles'), ears: pick(EARS, r.ears, d.ears), bodyHair: n('bodyHair'),
-    outfit: pick(OUTFIT_COLORS, r.outfit, d.outfit),
+    ...normalizeOutfit(r.sex, typeof r.top === 'string' ? r : { topColor: LEGACY_OUTFIT[Number((raw as { outfit?: unknown }).outfit)] }),
   };
 }
 
@@ -211,7 +207,7 @@ export function withSex3D(a: Avatar3D, sex: Sex): Avatar3D {
   const d = DEFAULT_3D[sex];
   return {
     ...a, sex, face: pick(FACES[sex], a.face, d.face), hairStyle: d.hairStyle, beard: 'aucune', browThickness: d.browThickness, muscle: d.muscle,
-    bodyHair: sex === 'femme' ? 0 : a.bodyHair,
+    bodyHair: sex === 'femme' ? 0 : a.bodyHair, ...DEFAULT_OUTFIT[sex],
   };
 }
 
@@ -248,6 +244,17 @@ export function to2D(a: Avatar3D): AvatarConfig {
   };
 }
 
+function randomOutfit(sex: Sex, rnd: () => number): Outfit {
+  const one = <T,>(l: T[]) => l[Math.min(l.length - 1, Math.floor(rnd() * l.length))];
+  const out = { ...DEFAULT_OUTFIT[sex] };
+  for (const slot of [...clothingSlots(sex), 'shoes'] as const) {
+    const g = one(WARDROBE[sex][slot]!.items);
+    out[slot] = g.id;
+    out[colorKey(slot)] = rnd() < 0.6 ? g.color : one(CLOTH_COLORS).id;
+  }
+  return out;
+}
+
 /** Avatar aléatoire plausible. `rnd` est injectable pour les tests. */
 export function random3D(sex: Sex, rnd: () => number = Math.random): Avatar3D {
   const one = <T,>(l: Option<T>[]) => l[Math.min(l.length - 1, Math.floor(rnd() * l.length))].id;
@@ -261,7 +268,7 @@ export function random3D(sex: Sex, rnd: () => number = Math.random): Avatar3D {
     height: mid(0.5), weight: mid(0.4), shoulders: mid(0.4), hips: mid(0.4), waist: mid(0.4), muscle: mid(0.4), legs: mid(0.35),
     beard: sex === 'homme' && rnd() < 0.6 ? one(FACIAL_HAIRS) : 'aucune', scar: rnd() < 0.08 ? one(SCARS) : 'aucune',
     moles: rnd() < 0.3 ? 1 + Math.floor(rnd() * 3) : 0, freckles: rnd() < 0.15 ? rnd() : 0, wrinkles: rnd() < 0.2 ? rnd() * 0.8 : 0,
-    ears: rnd() < 0.6 ? 'normales' : one(EARS), bodyHair: sex === 'homme' ? rnd() * 0.7 : 0, outfit: one(OUTFIT_COLORS),
+    ears: rnd() < 0.6 ? 'normales' : one(EARS), bodyHair: sex === 'homme' ? rnd() * 0.7 : 0, ...randomOutfit(sex, rnd),
   };
 }
 
@@ -348,6 +355,7 @@ export function morphWeights(a: Avatar3D): Weights {
   }
 
   if (a.wrinkles > 0) { add(`${s}:old`, a.wrinkles * 0.45); add('eye-bag-incr', a.wrinkles * 0.6); add('mouth-laugh-lines-in', a.wrinkles * 0.5); }
+  if (a.sex === 'femme' && (a.shoes === 'talons' || a.shoes === 'aiguilles')) add('talons', 1);
   // Traits de base : mâchoire un peu plus marquée pour les hommes, léger sourire pour tous.
   if (a.sex === 'homme') { add('chin-bones-incr', 0.3); add('chin-width-incr', 0.2); }
   add('mouth-angles-up', 0.35);
@@ -364,3 +372,34 @@ export const undo = <T,>(h: History<T>): History<T> =>
   h.past.length === 0 ? h : { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] };
 export const redo = <T,>(h: History<T>): History<T> =>
   h.future.length === 0 ? h : { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) };
+
+/** Vrai si l'avatar relu dans le stockage est exactement celui qui vient d'être enregistré. */
+export function isSameAvatar(saved: unknown, expected: Avatar3D): boolean {
+  const a = normalize3D(saved), b = normalize3D(expected);
+  return a != null && b != null && (Object.keys(b) as (keyof Avatar3D)[]).every((k) => a[k] === b[k]);
+}
+
+/** Texte du récapitulatif, par étape de l'éditeur. */
+export function summaryOf(a: Avatar3D) {
+  const label = <T,>(list: Option<T>[], id: T) => list.find((o) => o.id === id)?.label ?? '';
+  const low = (s: string) => s.toLowerCase();
+  const cloth = (slot: 'top' | 'jacket' | 'bottom' | 'shoes' | 'dress') => {
+    const g = garmentOf(a.sex, slot, a[slot]);
+    return g?.piece ? `${g.label} (${low(CLOTH_COLORS.find((c) => c.id === a[colorKey(slot)])!.label)})` : null;
+  };
+  const dress = a.sex === 'femme' ? cloth('dress') : null;
+  const marks = [
+    a.beard !== 'aucune' ? label(FACIAL_HAIRS, a.beard) : null, a.scar !== 'aucune' ? `Cicatrice : ${low(label(SCARS, a.scar))}` : null,
+    a.moles > 0 ? (a.moles === 1 ? '1 grain de beauté' : `${a.moles} grains de beauté`) : null, a.freckles > 0.05 ? 'Taches de rousseur' : null, a.wrinkles > 0.05 ? 'Rides' : null,
+  ].filter(Boolean);
+  return {
+    corps: a.sex === 'homme' ? 'Homme' : 'Femme',
+    peau: skinToneName(a.skinTone),
+    visage: `${label(FACES[a.sex], a.face)}, nez ${low(label(NOSES, a.nose))}, lèvres ${low(label(LIPS, a.lips))}`,
+    yeux: `${label(EYE_COLORS_3D, a.eyeColor)}, sourcils ${low(label(BROW_SHAPES, a.browShape))}`,
+    cheveux: `${label(HAIR_STYLES[a.sex], a.hairStyle)}, ${low(hairToneName(a.hairTone))}`,
+    details: marks.length ? marks.join(', ') : 'Aucun détail ajouté',
+    vetements: dress ?? [cloth('top'), cloth('jacket'), cloth('bottom')].filter(Boolean).join(', '),
+    chaussures: cloth('shoes') ?? '',
+  };
+}

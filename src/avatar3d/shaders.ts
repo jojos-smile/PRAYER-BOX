@@ -166,27 +166,77 @@ void main(){
   o=vec4(tone(c),1.);
 }`;
 
+export const CLOTH_VS = `${HEAD}
+in vec3 aPos; in vec3 aNor; in vec4 aAux;
+uniform mat4 uVP; uniform mat4 uModel; uniform float uBreath;
+out vec3 vPos; out vec3 vNor; out vec4 vAux; out vec3 vObj; out vec3 vN;
+void main(){
+  vec3 n = normalize(aNor); vec4 w = uModel*vec4(aPos + n*uBreath*step(0.,aPos.y),1.);
+  vPos=w.xyz; vNor=mat3(uModel)*n; vN=n; vObj=aPos; vAux=aAux; gl_Position=uVP*w;
+}`;
+
+/** aAux : occlusion, zone (0 tissu, 1 détail, 2 bouton, 3 tissu ombré), découpe, position en travers de la jambe. */
 export const CLOTH_FS = `${HEAD}
-in vec3 vPos; in vec3 vNor; in vec2 vUv; in vec3 vAux; in vec3 vObj;
-uniform vec3 uColor; uniform sampler2D uNoise; uniform float uKind; // 0 tissu, 1 toile, 2 cuir
+in vec3 vPos; in vec3 vNor; in vec4 vAux; in vec3 vObj; in vec3 vN;
+uniform vec3 uColor, uTrim, uButton; uniform sampler2D uNoise; uniform float uFabric, uFloral, uCrease, uUnder;
 out vec4 o;
 ${LIGHTS}
+float h1(vec3 p){ return fract(sin(dot(p,vec3(12.71,78.23,37.71)))*43758.5453); }
+/** Semis de fleurs dans l'espace, dessiné à plat sur le tissu : aucune couture visible. */
+vec4 flowers(vec3 p, vec3 n, float s, float dens){
+  vec3 q=p/s, c0=floor(q); vec4 best=vec4(0.);
+  vec3 T=normalize(abs(n.y)>.9? cross(n,vec3(1.,0.,0.)) : cross(vec3(0.,1.,0.),n)), B=cross(n,T);
+  for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) for(int k=-1;k<=1;k++){
+    vec3 c=c0+vec3(i,j,k); float r0=h1(c); if(r0>dens) continue;
+    vec3 ct=c+.5+(vec3(h1(c+3.1),h1(c+7.7),h1(c+9.3))-.5)*.7; vec3 d=q-ct; if(abs(dot(d,n))>.55) continue;
+    vec2 u=vec2(dot(d,T),dot(d,B)); float an=atan(u.y,u.x)+r0*37.; float r=length(u); float R=.34+.20*h1(c+1.7);
+    float pet=R*(.62+.38*abs(cos(an*2.5))); float m=1.-smoothstep(pet*.88,pet,r);
+    float leaf=(1.-smoothstep(.055,.085,abs(length(u-vec2(.30,-.34)*R*1.9)-.0)-.05+abs(u.x+u.y)*.12))*(1.-m);
+    if(m>best.w) best=vec4(h1(c+5.5), r/R, 1., m); else if(leaf>best.w) best=vec4(0.,0.,2.,leaf);
+  }
+  return best;
+}
 void main(){
-  vec3 N0=normalize(vNor), V=normalize(uEye-vPos);
-  if(!gl_FrontFacing) N0=-N0;
-  float rib=0.;
-  if(uKind<.5){ if(vUv.x>0.) discard; rib=smoothstep(-.115,-.105,vUv.x); }   // encolure côtelée
-  // plis souples : grandes ondulations inclinées, sans relief granuleux
-  float ph=vObj.y*1.35+abs(vObj.x)*.75+sin(vObj.x*1.7+vObj.z*1.1)*.9+sin(vObj.y*.9+vObj.z*2.1)*.6;
+  float zone=vAux.y*255./80., cut=vAux.z-.5;
+  if(cut>.004) discard;
+  if(uUnder<8.){ if(vObj.z<.15||abs(vObj.x)>uUnder) discard; }
+  vec3 N0=normalize(vNor), V=normalize(uEye-vPos), On=normalize(vN);
+  bool inner=!gl_FrontFacing; if(inner) N0=-N0;
+  bool trim=zone>.5&&zone<1.5, button=zone>1.5&&zone<2.5, shade=zone>2.5;
+  float leather=step(3.5,uFabric), silk=step(2.5,uFabric)*(1.-leather), denim=step(1.5,uFabric)*(1.-step(2.5,uFabric)), wool=step(.5,uFabric)*(1.-step(1.5,uFabric));
   float a=texture(uNoise,vec2(vObj.x*.021+vObj.z*.017,vObj.y*.019)).b;
-  float k=uKind>1.5?0.:(uKind>.5?.13:.17); float am=smoothstep(.35,.75,a);
-  vec3 N=normalize(N0+k*am*(cos(ph*2.1)*vec3(.35,.8,.2)+.5*cos(ph*3.7+1.3)*vec3(-.3,.7,.3)));
-  float th=sin(vObj.x*95.+vObj.z*95.)*sin(vObj.y*95.); float far=clamp(1.5-length(uEye-vPos)*.06,0.,1.);
-  vec3 alb=uColor*(1.+th*.03*far*(uKind<1.5?1.:0.))*(.94+.12*a)*(1.-.10*rib-.10*rib*step(.5,fract(vUv.y*22.))-.35*(1.-smoothstep(.0,.012,abs(vUv.x+.11)))*step(uKind,.5));
+  // plis souples
+  float ph=vObj.y*1.35+abs(vObj.x)*.75+sin(vObj.x*1.7+vObj.z*1.1)*.9+sin(vObj.y*.9+vObj.z*2.1)*.6;
+  float k=leather>.5||button||trim?0.:(.15-.05*wool+.03*silk)*smoothstep(.35,.75,a);
+  vec3 N=normalize(N0+k*(cos(ph*2.1)*vec3(.35,.8,.2)+.5*cos(ph*3.7+1.3)*vec3(-.3,.7,.3)));
+  float dist=length(uEye-vPos), far=clamp(1.5-dist*.06,0.,1.);
+  vec3 base=trim?uTrim:(button?uButton:uColor); vec3 alb=base*mix(.84,1.,leather); alb=mix(vec3(dot(alb,vec3(.3,.59,.11))),alb,.88);
+  float g1=texture(uNoise,vObj.xy*.9+vObj.z*.7).r, g2=texture(uNoise,vObj.xy*.23+vObj.z*.19).g;
+  if(!button&&!trim&&leather<.5){
+    float th=sin(vObj.x*95.+vObj.z*95.)*sin(vObj.y*95.);
+    alb*=(1.+th*.03*far)*(.94+.12*a);
+    alb*=mix(1.,.86+.28*g1,wool*.6+denim*.55);
+    if(denim>.5){ float tw=sin((vObj.x+vObj.z+vObj.y)*120.); alb*=1.+tw*.07*far; alb=mix(alb,alb*1.5+.018,smoothstep(.35,.75,a)*.45*smoothstep(-6.5,-1.,vObj.y)); }
+    if(uFloral>.5&&!inner){
+      vec4 f=flowers(vObj,On,.40,.58); float lum=dot(uColor,vec3(.3,.6,.1));
+      vec3 pet=f.x<.4?vec3(.70,.20,.24):(f.x<.7?vec3(.86,.60,.52):vec3(.88,.80,.66)); if(lum>.35&&f.x>=.7) pet=vec3(.28,.36,.62);
+      if(f.z>1.5) alb=mix(alb,mix(vec3(.10,.19,.09),vec3(.22,.33,.18),step(lum,.3)),f.w);
+      else if(f.w>0.){ vec3 c=pet*(.62+.45*smoothstep(.1,.9,f.y)); c=mix(vec3(.75,.50,.08),c,smoothstep(.20,.28,f.y)); alb=mix(alb,c,f.w); }
+    }
+  }
+  if(shade){ alb*=.80; alb*=.88+.24*step(.5,fract((atan(vObj.x,vObj.z)*3.+vObj.x*2.)*7.)); }
+  // pli marqué au fer
+  if(uCrease>.5&&zone<.5){ float l=vAux.w*2.-1.; float c=exp(-l*l*900.)*smoothstep(1.,-1.,vObj.y); N=normalize(N+c*.5*vec3(sign(l),0.,0.)); alb*=1.+.10*c; }
+  if(inner) alb*=.55;
+  // liseré le long des découpes
+  alb*=1.-.22*(1.-smoothstep(.0,.018,abs(cut+.045)))*step(cut,-.001)*(1.-leather)*step(vAux.w,.7);
   float ao=vAux.x*.85+.15*vAux.x*vAux.x; float sh=shadow(vPos,N0);
   float nk=clamp((dot(N,KEY)+.12)/1.12,0.,1.);
   vec3 c=alb*(KEY_C*nk*sh*.86+FILL_C*clamp((dot(N,FILL)+.2)/1.2,0.,1.)*ao+RIM_C*.3*max(dot(N,RIM),0.)+ambient(N)*ao);
-  float fr=pow(1.-max(dot(N,V),0.),3.); c+=alb*fr*.35*ao*(uKind<1.5?1.:0.)+ (uKind>1.5?KEY_C*sh*ggx(N,V,KEY,.42,.04):vec3(0.));
+  float fr=pow(1.-max(dot(N,V),0.),3.);
+  c+=alb*fr*.35*ao*(1.-leather);
+  float gloss=max(leather*(.75+.25*g2),max(silk*.32,(button||trim)?.45:0.));
+  if(gloss>0.) c+=gloss*ao*(KEY_C*sh*ggx(N,V,KEY,mix(.46,.34,leather),.045)+FILL_C*ggx(N,V,FILL,.4,.045)+RIM_C*.5*ggx(N,V,RIM,.42,.045)+ambient(reflect(-V,N))*(.02+.12*fr)*leather);
   o=vec4(tone(c),1.);
 }`;
 

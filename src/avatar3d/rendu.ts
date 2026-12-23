@@ -1,5 +1,7 @@
-import { Avatar3D, EYE_COLORS_3D, FacialHair, HairStyle, OUTFIT_COLORS, RGB, Weights, hairColorOf, hexToRgb, morphWeights, skinColorOf } from '../domain/avatar3d';
-import { BodyShape, HairShape } from './forme';
+import { Avatar3D, EYE_COLORS_3D, FacialHair, HairStyle, RGB, Weights, hairColorOf, hexToRgb, morphWeights, skinColorOf } from '../domain/avatar3d';
+import { WornPiece, wornPieces } from '../domain/vetements';
+import type { GarmentHeader } from './donnees';
+import { BodyShape, HairShape, WardrobeShape } from './forme';
 import { Mat4, lookAt, multiply, normalize3, ortho, perspective, rotationY } from './maths';
 import * as S from './shaders';
 
@@ -8,6 +10,7 @@ export type GL = WebGL2RenderingContext & { endFrameEXP?: () => void; flushEXP?:
 export interface AvatarAssets {
   body: Uint8Array;
   hair: Uint8Array;
+  clothes: Uint8Array;
   /** Images acceptées par `texImage2D` : élément image (web) ou fichier local (expo-gl). */
   textures: Record<TextureName, unknown>;
 }
@@ -20,8 +23,10 @@ export interface View {
   pitch: number;
   /** 0 = en pied, 1 = gros plan sur le visage. */
   zoom: number;
+  /** De 0 à 1 : le zoom vise les chaussures au lieu du visage. */
+  low?: number;
 }
-export const VIEWS = { visage: { yaw: 0.28, zoom: 0.93 }, buste: { yaw: 0.28, zoom: 0.72 }, pied: { yaw: 0.35, zoom: 0 }, profil: { yaw: Math.PI / 2, zoom: 0.94 }, dos: { yaw: Math.PI, zoom: 0.72 } } as const;
+export const VIEWS = { visage: { yaw: 0.28, zoom: 0.93 }, buste: { yaw: 0.28, zoom: 0.72 }, pied: { yaw: 0.35, zoom: 0 }, profil: { yaw: Math.PI / 2, zoom: 0.94 }, dos: { yaw: Math.PI, zoom: 0.72 }, pieds: { yaw: 0.6, zoom: 0.85, low: 1 } } as const;
 
 const SHADOW_SIZE = 1024;
 const MOLES: [number, number, number][] = [[0.6914, 0.4707, 0.0032], [0.6738, 0.5527, 0.0042], [0.6035, 0.4307, 0.003], [0.835, 0.5146, 0.0034], [0.79, 0.4453, 0.0028]];
@@ -55,6 +60,10 @@ const BEARDS: Record<FacialHair, { mask: [number, number, number]; len: number; 
   pleine: { mask: [1, 1, 1], len: 0.15, layers: 20 },
   longue: { mask: [1, 1, 1], len: 0.36, layers: 34 },
 };
+
+/** Demi-largeur de chemise visible sous chaque veste (dm) ; 0 : veste fermée jusqu'au col. */
+const UNDER: Record<string, number> = { classique: 0.78, elegante: 0.78, decontractee: 0.62, moderne: 0 };
+const FABRICS = { coton: 0, laine: 1, jean: 2, soie: 3, cuir: 4 } as const;
 
 const toLinear = (c: RGB): RGB => [c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2];
 
@@ -98,6 +107,10 @@ interface Attribute { buffer: WebGLBuffer; size: number; type: number; normalize
 export class AvatarRenderer {
   private body: BodyShape;
   private hair: HairShape;
+  private wardrobe: WardrobeShape;
+  private worn: WornPiece[] = [];
+  private clothesKey = '';
+  private loaded: Partial<Record<string, string>> = {};
   private programs: Record<'skin' | 'cloth' | 'lash' | 'eye' | 'shell' | 'hair' | 'depth' | 'depthHair' | 'back' | 'floor' | 'copy', Program>;
   private textures = {} as Record<TextureName, WebGLTexture>;
   private buffers: Record<string, WebGLBuffer> = {};
@@ -121,9 +134,10 @@ export class AvatarRenderer {
   constructor(private gl: GL, assets: AvatarAssets) {
     this.body = new BodyShape(assets.body);
     this.hair = new HairShape(assets.hair);
+    this.wardrobe = new WardrobeShape(assets.clothes);
     const P = (vs: string, fs: string) => new Program(gl, vs, fs);
     this.programs = {
-      skin: P(S.BODY_VS, S.SKIN_FS), cloth: P(S.BODY_VS, S.CLOTH_FS), lash: P(S.BODY_VS, S.LASH_FS), eye: P(S.EYE_VS, S.EYE_FS), shell: P(S.SHELL_VS, S.SHELL_FS),
+      skin: P(S.BODY_VS, S.SKIN_FS), cloth: P(S.CLOTH_VS, S.CLOTH_FS), lash: P(S.BODY_VS, S.LASH_FS), eye: P(S.EYE_VS, S.EYE_FS), shell: P(S.SHELL_VS, S.SHELL_FS),
       hair: P(S.HAIR_VS, S.HAIR_FS), depth: P(S.DEPTH_VS, S.DEPTH_FS), depthHair: P(S.HAIR_VS, S.DEPTH_HAIR_FS), back: P(S.BACK_VS, S.BACK_FS), floor: P(S.FLOOR_VS, S.FLOOR_FS), copy: P(S.BACK_VS, S.COPY_FS),
     };
     for (const name of TEXTURE_NAMES) this.textures[name] = this.texture(assets.textures[name], name === 'bruit' || name === 'racines');
@@ -216,10 +230,11 @@ export class AvatarRenderer {
       this.body.expand(this.body.normals, this.normals);
       this.upload('pos', this.positions, false, true);
       this.upload('nor', this.normals, false, true);
-      const l = this.body.anchor('leye'), r = this.body.anchor('reye'), { floor, top } = this.body.extent();
+      const l = this.body.anchor('leye'), r = this.body.anchor('reye'), top = this.body.top(), floor = this.frame.floor;
       const eyeY = (l[1] + r[1]) / 2;
       this.frame = { floor, top, eyeY, headX: 0, headY: eyeY + 0.12, headZ: (l[2] + r[2]) / 2 - 0.72, headR: Math.max(0.6, top - eyeY) };
     }
+    this.dress(a, sex);
     const style = this.hair.has(a.hairStyle) ? a.hairStyle : '';
     // Le clignement ne déplace pas les cheveux : inutile de les recalculer.
     const key = JSON.stringify([style, a.hairLength, a.hairVolume, sex, a.height, a.weight, a.muscle, a.face, a.shoulders, a.wrinkles, a.hips, a.waist, a.legs]);
@@ -238,13 +253,38 @@ export class AvatarRenderer {
     }
   }
 
+  /** Recalcule les vêtements portés si la tenue ou la morphologie a changé (pas pour un clignement). */
+  private dress(a: Avatar3D, sex: string) {
+    this.worn = wornPieces(a.sex, a);
+    const key = JSON.stringify([sex, this.worn.map((w) => w.piece), a.height, a.weight, a.muscle, a.shoulders, a.hips, a.waist, a.legs]);
+    if (key === this.clothesKey) return;
+    this.clothesKey = key;
+    for (const { slot, piece } of this.worn) {
+      const shape = this.wardrobe.build(piece, this.body), pack = this.wardrobe.pack, m = this.wardrobe.mesh(piece);
+      this.upload(`${slot}Pos`, shape.positions, false, true);
+      this.upload(`${slot}Nor`, shape.normals, false, true);
+      if (this.loaded[slot] !== piece) { this.upload(`${slot}Aux`, pack.get(m.aux)); this.upload(`${slot}Idx`, pack.get(m.idx), true); this.loaded[slot] = piece; }
+      if (slot === 'shoes') this.frame.floor = shape.floor;
+    }
+  }
+
+  private pieceCount(m: GarmentHeader) { return m.idx[1]; }
+
+  private bindCloth(p: Program, slot: string) {
+    const g = this.gl, b = this.buffers;
+    this.bind(p, 'aPos', { buffer: b[`${slot}Pos`], size: 3, type: g.FLOAT, normalized: false });
+    this.bind(p, 'aNor', { buffer: b[`${slot}Nor`], size: 3, type: g.FLOAT, normalized: false });
+    this.bind(p, 'aAux', { buffer: b[`${slot}Aux`], size: 4, type: g.UNSIGNED_BYTE, normalized: true });
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, b[`${slot}Idx`]);
+  }
+
   private camera(view: View, aspect: number) {
     const f = this.frame, z = Math.max(0, Math.min(1, view.zoom)), k = z * z * (3 - 2 * z);
     // Hauteur visible (dm) et point visé : du personnage entier au visage.
-    const full = (f.top - f.floor) * 1.3, close = f.headR * 2.95;
+    const full = (f.top - f.floor) * 1.3, low = view.low ?? 0, close = f.headR * 2.95 * (1 - low) + 4.4 * low;
     const narrow = aspect < 0.72 ? 0.72 / aspect : 1;
     const span = Math.exp(Math.log(full) * (1 - k) + Math.log(close * narrow) * k);
-    const cy = ((f.top + f.floor) / 2 - 0.6) * (1 - k) + (f.eyeY - f.headR * 0.12) * k;
+    const cy = ((f.top + f.floor) / 2 - 0.6) * (1 - k) + ((f.eyeY - f.headR * 0.12) * (1 - low) + (f.floor + 1) * low) * k;
     const target: [number, number, number] = [0, cy, 0.45 * k];
     const fov = 0.36, dist = span / 2 / Math.tan(fov / 2);
     const eye: [number, number, number] = [0, target[1] + Math.sin(view.pitch) * dist, target[2] + Math.cos(view.pitch) * dist];
@@ -303,7 +343,7 @@ export class AvatarRenderer {
     const half = 2.1 * cam.k + 9.6 * (1 - cam.k), cy = f.headY * cam.k + ((f.top + f.floor) / 2) * (1 - cam.k) - 0.35 * cam.k;
     const dir = normalize3([0.482, 0.536, 0.693]), c: [number, number, number] = [0, cy, 0.2];
     const light = multiply(ortho(half, 1, 41), lookAt([c[0] + dir[0] * 20, c[1] + dir[1] * 20, c[2] + dir[2] * 20], c));
-    const clothes = a.sex === 'homme' ? ['haut', 'pantalon', 'chaussures'] : ['haut', 'jupe', 'chaussures'];
+    const jacket = this.worn.find((w) => w.slot === 'jacket');
 
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);
@@ -318,7 +358,12 @@ export class AvatarRenderer {
       this.use(P.depth);
       P.depth.m('uVP', light); P.depth.m('uModel', model);
       this.bindBody(P.depth);
-      for (const n of ['tete', 'corps', ...clothes]) this.part(n);
+      for (const n of ['tete', 'corps']) this.part(n);
+      for (const w of this.worn) {
+        if (jacket && w.slot === 'top') continue;
+        this.bindCloth(P.depth, w.slot);
+        g.drawElements(g.TRIANGLES, this.wardrobe.mesh(w.piece).ombre, g.UNSIGNED_SHORT, 0);
+      }
       if (this.hairCount) {
         this.use(P.depthHair);
         P.depthHair.m('uVP', light); P.depthHair.m('uModel', model); P.depthHair.f('uTime', time); P.depthHair.f('uSolid', this.hairSolid ? 1 : 0);
@@ -382,14 +427,24 @@ export class AvatarRenderer {
 
     const cl = P.cloth;
     common(cl);
-    this.bindBody(cl);
-    const top = toLinear(hexToRgb(OUTFIT_COLORS[a.outfit].color));
-    const bottom = toLinear(hexToRgb(a.sex === 'homme' ? (a.outfit === 3 || a.outfit === 7 ? '#8C7B62' : '#38404F') : (a.outfit === 7 || a.outfit === 3 ? '#B9A27C' : '#4A4B5C')));
-    cl.f('uBreath', 0.012 + 0.012 * Math.sin(time * 1.5));
-    cl.f('uColor', ...top); cl.f('uKind', 0); this.part('haut'); this.part('col');
-    cl.f('uBreath', 0);
-    cl.f('uColor', ...bottom); cl.f('uKind', 1); this.part(clothes[1]);
-    cl.f('uColor', ...toLinear(hexToRgb(a.sex === 'homme' ? '#3A2A20' : '#5B4636'))); cl.f('uKind', 2); this.part('chaussures');
+    for (const { slot, piece, garment: o, color } of this.worn) {
+      const m = this.wardrobe.mesh(piece), main = toLinear(hexToRgb(color)), upper = slot !== 'bottom' && slot !== 'shoes';
+      this.bindCloth(cl, slot);
+      cl.f('uColor', ...main);
+      cl.f('uTrim', ...(o.trim ? toLinear(hexToRgb(o.trim)) : main));
+      // Boutons ton sur ton par défaut, éclaircis ou assombris pour rester visibles.
+      cl.f('uButton', ...(o.button ? toLinear(hexToRgb(o.button)) : main.map((v) => ((main[0] + main[1] + main[2]) / 3 > 0.35 ? v * 0.72 : v * 1.6 + 0.03)) as RGB));
+      cl.f('uFabric', FABRICS[o.fabric ?? 'coton']); cl.f('uFloral', o.floral ? 1 : 0); cl.f('uCrease', o.crease ? 1 : 0);
+      cl.f('uBreath', upper ? 0.012 + 0.012 * Math.sin(time * 1.5) : 0);
+      // Sous une veste, seul le devant de la chemise reste visible.
+      const under = slot === 'top' && jacket ? UNDER[jacket.garment.id] ?? 0 : 9;
+      cl.f('uUnder', under);
+      if (under > 0) g.drawElements(g.TRIANGLES, m.corps, g.UNSIGNED_SHORT, 0);
+      cl.f('uUnder', 9);
+      const rest = this.pieceCount(m) - m.corps;
+      // Le blouson a son propre col : celui de la chemise ne dépasse pas.
+      if (under > 0 && rest > 0 && !(slot === 'top' && jacket?.garment.id === 'decontractee')) g.drawElements(g.TRIANGLES, rest, g.UNSIGNED_SHORT, m.corps * 2);
+    }
 
     const e = P.eye;
     common(e);
