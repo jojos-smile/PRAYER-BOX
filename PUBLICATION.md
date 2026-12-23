@@ -156,7 +156,7 @@ Apple (règle 1.2) et Google (« Contenu généré par l'utilisateur ») exigent
 - **Lire les signalements régulièrement**, idéalement chaque jour : Supabase > Table Editor > `room_reports`. Coche `handled` quand c'est traité.
 - **Exclure une personne des salons** si le signalement est fondé : ajoute une ligne dans `room_bans` avec son `user_id` (colonne `reported_id` du signalement).
 - **Compléter le filtre** si besoin : ajoute des mots en minuscules et sans accents dans `moderation_words`.
-- **Mettre à jour la page publique de confidentialité** avec `stores/confidentialite.html` (salons de prière et e-mail de contact déjà ajoutés).
+- **Partager la page de confidentialité par lien public** : elle contient déjà la partie sur les salons et l'e-mail de contact.
 - **Expliquer les salons à Apple** dans les informations pour la vérification, avec un **deuxième compte de test** pour qu'ils puissent essayer à deux.
 
 ### Le reste
