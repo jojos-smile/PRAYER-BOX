@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, SharedValue, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { BowlIcon, CalendarIcon, InviteIcon, WheelIcon } from './TabIcons';
+import Animated, { Easing, interpolateColor, SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import { INVITE_COLORS } from '../domain/settings';
+import { BowlIcon, CalendarIcon, PersonIcon, WheelIcon } from './TabIcons';
 
 /** « Mes sujets » : l'icône bouge de gauche à droite pendant 2 secondes à chaque appui. */
 export function SwayingBowlIcon({ color, trigger }: { color: string; trigger: number }) {
@@ -35,18 +36,33 @@ export function SpinningWheelIcon({ color, trigger }: { color: string; trigger: 
   );
 }
 
-/** « Invitation » : l'icône fait signe (trois petits bonds) à chaque appui. */
-export function WavingInviteIcon({ color, trigger }: { color: string; trigger: number }) {
-  const y = useSharedValue(0);
+const HOPS = INVITE_COLORS.length;
+const HOP_STOPS = Array.from({ length: HOPS + 1 }, (_, i) => i);
+
+/** « Invitation » : le « + » saute pendant 3 secondes en changeant de couleur à chaque bond. */
+export function JumpingInviteIcon({ color, trigger }: { color: string; trigger: number }) {
+  const t = useSharedValue(0); // nombre de bonds effectués
+  const on = useSharedValue(0);
   useEffect(() => {
     if (!trigger) return;
-    y.value = withSequence(...Array.from({ length: 6 }, (_, i) => withTiming(i % 2 ? 0 : 1, { duration: 180, easing: Easing.inOut(Easing.quad) })));
-  }, [trigger, y]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * y.value }, { scale: 1 + 0.1 * y.value }] }));
+    t.value = 0;
+    on.value = 1;
+    t.value = withTiming(HOPS, { duration: 3000, easing: Easing.linear });
+    on.value = withDelay(3000, withTiming(0, { duration: 1 }));
+  }, [trigger, t, on]);
+  const plus = useAnimatedStyle(() => {
+    const hop = Math.abs(Math.sin(t.value * Math.PI)) * on.value;
+    return { transform: [{ translateY: -13 * hop }, { rotate: `${t.value * 90}deg` }, { scale: 1 + 0.45 * hop }] };
+  });
+  const tint = useAnimatedStyle(() => ({ backgroundColor: on.value ? interpolateColor(t.value, HOP_STOPS, [...INVITE_COLORS, color]) : color }));
   return (
-    <Animated.View style={style}>
-      <InviteIcon color={color} />
-    </Animated.View>
+    <View>
+      <PersonIcon color={color} />
+      <Animated.View pointerEvents="none" style={[styles.plus, plus]}>
+        <Animated.View style={[styles.plusH, tint]} />
+        <Animated.View style={[styles.plusV, tint]} />
+      </Animated.View>
+    </View>
   );
 }
 
@@ -96,6 +112,9 @@ function Spark({ index, t }: { index: number; t: SharedValue<number> }) {
 }
 
 const styles = StyleSheet.create({
+  plus: { position: 'absolute', left: 16, top: 7, width: 9, height: 9 },
+  plusH: { position: 'absolute', left: 0, top: 3.5, width: 9, height: 2.2, borderRadius: 1.1 },
+  plusV: { position: 'absolute', left: 3.4, top: 0, width: 2.2, height: 9, borderRadius: 1.1 },
   sparkOrigin: { position: 'absolute', left: 13, top: 13, width: 0, height: 0 },
   spark: { position: 'absolute', width: 7, height: 7, borderRadius: 3.5, left: -3.5, top: -3.5 },
 });

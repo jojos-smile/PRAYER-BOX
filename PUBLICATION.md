@@ -141,7 +141,7 @@ TES DONNÉES T'APPARTIENNENT
 ## 6. Avant de soumettre : vérifier
 
 - [ ] Le dépôt GitHub est passé en **privé**.
-- [ ] Les 8 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
+- [ ] Les 9 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
 - [ ] Le lien public de la politique de confidentialité s'ouvre bien dans une fenêtre de navigation privée.
 - [ ] Un compte de test existe et fonctionne.
 - [ ] Tu as testé l'app une dernière fois avec `npx expo start`.
@@ -155,6 +155,7 @@ Apple (règle 1.2) et Google (« Contenu généré par l'utilisateur ») exigent
 - **Indiquer l'e-mail de contact `jyvproduction@yahoo.com`** sur la fiche Google Play (« Coordonnées ») et dans les informations de contact d'App Store Connect. Il est déjà affiché dans l'app (Paramètres > Aide, charte, confidentialité). Relève cette boîte régulièrement.
 - **Lire les signalements régulièrement**, idéalement chaque jour : Supabase > Table Editor > `room_reports`. Coche `handled` quand c'est traité.
 - **Exclure une personne des salons** si le signalement est fondé : ajoute une ligne dans `room_bans` avec son `user_id` (colonne `reported_id` du signalement).
+- **Lever une exclusion automatique** (propos inappropriés dans le chat) : dans la table `room_sanctions`, supprime la ligne de la personne (`user_id`). Son compteur repart alors de zéro.
 - **Compléter le filtre** si besoin : ajoute des mots en minuscules et sans accents dans `moderation_words`.
 - **Partager la page de confidentialité par lien public** : elle contient déjà la partie sur les salons et l'e-mail de contact.
 - **Expliquer les salons à Apple** dans les informations pour la vérification, avec un **deuxième compte de test** pour qu'ils puissent essayer à deux.

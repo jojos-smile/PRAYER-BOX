@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FireLetters } from '../components/FireLetters';
 import { FlamingSword, SWORD_H, SWORD_W } from '../components/FlamingSword';
 import { HandwrittenVerse } from '../components/HandwrittenVerse';
 import { StarryBackground } from '../components/StarryBackground';
@@ -26,12 +27,15 @@ const ease = Easing.inOut(Easing.cubic);
 
 const RAYS = 40;
 const DURATION_MS = 15000;
+/** Taille de l'épée une fois placée au-dessus du logo. */
+const SWORD_END_SCALE = 0.45;
 
 /**
  * Animation d'ouverture (15 s) : la page rebondit 4 s pendant qu'une main métisse écrit
  * « Priez sans cesse » (1 Thessaloniciens 5:17) au stylo plume noir, avec un son d'écriture ;
- * l'écriture se transforme en épée surmontée d'une flamme, qui monte se placer à côté de
- * « PRIÈRE BOX » quand la Bible apparaît ;
+ * pendant ce temps, des flammes tombent du ciel et apportent une à une les lettres de « PRIÈRE BOX » ;
+ * l'écriture se transforme en épée surmontée d'une flamme, qui danse de gauche à droite,
+ * puis se place entre la Bible et « PRIÈRE BOX » quand la Bible apparaît ;
  * le logo danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière éclairent l'écran.
  * Le bouton « Passer » n'apparaît qu'avec la Bible.
  */
@@ -41,7 +45,8 @@ export default function Intro() {
   const rayLength = Math.hypot(width, height) * 1.1;
 
   const star = useSharedValue(0); // 0 → 1 apparition, 1 → 2 grossissement
-  const logo = useSharedValue(0);
+  const logo = useSharedValue(0); // « par JYV »
+  const swordSway = useSharedValue(0); // -1 à gauche → 1 à droite
   const book = useSharedValue(0);
   const cover = useSharedValue(0); // 0 fermé → 180 ouvert (degrés)
   const sheet1 = useSharedValue(0);
@@ -59,11 +64,10 @@ export default function Intro() {
   const handOn = useSharedValue(0);
   const morph = useSharedValue(0); // 0 écriture → 1 transformée en épée
   const sword = useSharedValue(0); // apparition de l'épée
-  const swordMove = useSharedValue(0); // 0 au centre → 1 à côté du logo
+  const swordMove = useSharedValue(0); // 0 au centre → 1 au-dessus du logo
   const [showSkip, setShowSkip] = useState(false);
-  // Positions mesurées pour envoyer l'épée à côté du logo.
-  const layout = useRef({ stageY: 0, stageH: 0, logoY: 0, logoH: 0, logoRight: 0 });
-  const swordDX = useSharedValue(0);
+  // Positions mesurées pour envoyer l'épée juste au-dessus du logo.
+  const layout = useRef({ stageY: 0, stageH: 0, logoY: 0 });
   const swordDY = useSharedValue(0);
 
   const finish = () => {
@@ -94,7 +98,12 @@ export default function Intro() {
     const MORPH_AT = B + 400;
     morph.value = withDelay(MORPH_AT, withTiming(1, { duration: 900, easing: ease }));
     sword.value = withDelay(MORPH_AT + 500, withTiming(1, { duration: 700, easing: Easing.out(Easing.back(1.6)) }));
-    // La Bible apparaît : l'épée monte à côté de « PRIÈRE BOX » et « Passer » s'affiche.
+    // L'épée danse de gauche à droite jusqu'à la fin.
+    swordSway.value = withDelay(
+      MORPH_AT + 1200,
+      withSequence(withTiming(1, { duration: 450, easing: ease }), withRepeat(withSequence(withTiming(-1, { duration: 900, easing: ease }), withTiming(1, { duration: 900, easing: ease })), -1, false)),
+    );
+    // La Bible apparaît : l'épée se place au-dessus de « PRIÈRE BOX » et « Passer » s'affiche.
     const BIBLE_AT = B + 3400;
     logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
     swordMove.value = withDelay(BIBLE_AT, withTiming(1, { duration: 1000, easing: ease }));
@@ -131,13 +140,9 @@ export default function Intro() {
 
   const computeSwordTarget = () => {
     const l = layout.current;
-    if (!l.stageH || !l.logoH) return;
-    const swordScale = 0.45;
-    // Centre de l'épée au départ : centre de la scène ; à l'arrivée : à droite du logo.
-    const startY = l.stageY + l.stageH / 2;
-    const endY = l.logoY + l.logoH / 2;
-    swordDY.value = endY - startY;
-    swordDX.value = Math.min(l.logoRight + (SWORD_W * swordScale) / 2 + 22, width - (SWORD_W * swordScale) / 2 - 4) - width / 2;
+    if (!l.stageH || !l.logoY) return;
+    // Centre de l'épée au départ : centre de la scène ; à l'arrivée : entre la Bible et le logo.
+    swordDY.value = l.logoY - (SWORD_H * SWORD_END_SCALE) / 2 - 16 - (l.stageY + l.stageH / 2);
   };
 
   // L'écriture se resserre en une ligne verticale lumineuse, puis laisse place à l'épée.
@@ -150,15 +155,14 @@ export default function Intro() {
     transform: [{ scaleY: interpolate(morph.value, [0, 1], [0.2, 1]) }],
   }));
   const swordStyle = useAnimatedStyle(() => {
-    const k = 1 - swordMove.value * 0.55;
+    const k = 1 - swordMove.value * (1 - SWORD_END_SCALE);
     return {
       opacity: sword.value,
       transform: [
-        { translateX: swordDX.value * swordMove.value },
+        { translateX: swordSway.value * width * 0.27 },
         { translateY: swordDY.value * swordMove.value },
         { scale: interpolate(sword.value, [0, 1], [0.2, 1]) * k },
-        { translateY: danceY.value * 6 * swordMove.value },
-        { rotate: `${swordMove.value * 12 + danceX.value * 14 * swordMove.value}deg` },
+        { rotate: `${swordSway.value * 20}deg` },
       ],
     };
   });
@@ -169,13 +173,13 @@ export default function Intro() {
     transform: [{ scale: interpolate(star.value, [0, 1, 2], [0.1, 0.4, 2.2]) * (1 + pulse.value * 0.05) }],
   }));
   const logoStyle = useAnimatedStyle(() => ({
-    opacity: logo.value,
     transform: [
       { translateX: danceX.value * 26 },
-      { translateY: interpolate(logo.value, [0, 1], [12, 0]) + danceY.value * 10 },
+      { translateY: danceY.value * 10 },
       { rotate: `${danceX.value * 4}deg` },
     ],
   }));
+  const byStyle = useAnimatedStyle(() => ({ opacity: logo.value }));
   const bookStyle = useAnimatedStyle(() => ({
     opacity: book.value,
     transform: [
@@ -267,13 +271,12 @@ export default function Intro() {
         <Animated.View
           style={[styles.logo, logoStyle]}
           onLayout={(e) => {
-            const { y, height: lh, x, width: lw } = e.nativeEvent.layout;
-            layout.current = { ...layout.current, logoY: y, logoH: lh, logoRight: x + lw };
+            layout.current = { ...layout.current, logoY: e.nativeEvent.layout.y };
             computeSwordTarget();
           }}
         >
-          <Text style={styles.logoTitle}>PRIÈRE BOX</Text>
-          <Text style={styles.logoBy}>par JYV</Text>
+          <FireLetters text="PRIÈRE BOX" startAt={600} step={300} fall={height} />
+          <Animated.Text style={[styles.logoBy, byStyle]}>par JYV</Animated.Text>
         </Animated.View>
       </SafeAreaView>
       </Animated.View>
@@ -311,7 +314,6 @@ const styles = StyleSheet.create({
   crossH: { position: 'absolute', width: 38, height: 8, borderRadius: 2, backgroundColor: colors.gold, top: 54 },
   skipText: { color: colors.textMuted, fontSize: 15 },
   logo: { marginBottom: 48, alignItems: 'center' },
-  logoTitle: { fontSize: 34, fontWeight: '800', letterSpacing: 4, color: colors.gold },
   logoBy: { fontSize: 14, color: colors.textMuted, marginTop: 4, letterSpacing: 2 },
   stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   star: {

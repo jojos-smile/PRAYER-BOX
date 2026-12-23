@@ -3,6 +3,7 @@ import { ROOM_DURATIONS, ROOM_MODES, RoomMode } from '../domain/room';
 import { CONTAINER_COLORS, ContainerColor, ContainerId, CONTAINERS } from '../domain/settings';
 import { colors, radius } from '../theme';
 import { Chip } from './Chip';
+import { RoomModeIcon } from './RoomIcons';
 
 /** Choix du tirage et de la durée de chaque prière. */
 export function RoomRules({ mode, seconds, onChange }: { mode: RoomMode; seconds: number; onChange: (p: { mode?: RoomMode; seconds?: number }) => void }) {
@@ -13,11 +14,14 @@ export function RoomRules({ mode, seconds, onChange }: { mode: RoomMode; seconds
         const on = mode === m.id;
         return (
           <Pressable key={m.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange({ mode: m.id })} style={[styles.mode, on && styles.modeOn]}>
-            <Text style={styles.modeLabel}>
-              {on ? '✓ ' : ''}
-              {m.label}
-            </Text>
-            <Text style={styles.modeHint}>{m.hint}</Text>
+            <RoomModeIcon mode={m.id} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.modeLabel}>
+                {on ? '✓ ' : ''}
+                {m.label}
+              </Text>
+              <Text style={styles.modeHint}>{m.hint}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -65,7 +69,7 @@ export function RoomBowlLook({ container, color, onChange }: { container: Contai
 const styles = StyleSheet.create({
   sub: { fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 12, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
-  mode: { borderWidth: 1.5, borderColor: colors.beigeDark, borderRadius: radius.md, padding: 12, marginBottom: 8, backgroundColor: colors.white },
+  mode: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: colors.beigeDark, borderRadius: radius.md, padding: 12, marginBottom: 8, backgroundColor: colors.white },
   modeOn: { borderColor: colors.gold, backgroundColor: '#FFFBEF' },
   modeLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
   modeHint: { fontSize: 13, lineHeight: 18, color: colors.textMuted, marginTop: 2 },

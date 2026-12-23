@@ -24,6 +24,8 @@ async function call<T = void>(fn: string, args: Record<string, unknown> = {}): P
 export interface RoomHome {
   terms: boolean;
   room_id: string | null;
+  /** Exclusion en cours pour propos inappropriés ; until null : à vie. */
+  sanction: { until: string | null } | null;
   blocked: { id: string; name: string }[];
 }
 
@@ -50,7 +52,7 @@ export const rooms = {
   conclude: (room: string) => call('room_conclude', { p_room: room }),
   closePrayer: (room: string) => call('room_close_prayer', { p_room: room }),
   end: (room: string) => call('room_end', { p_room: room }),
-  send: (room: string, text: string) => call('room_send', { p_room: room, p_text: text }),
+  send: (room: string, text: string) => call<{ warning?: number; ejected?: boolean; until?: string | null }>('room_send', { p_room: room, p_text: text }),
   report: (room: string, user: string, kind: ReportKind, item: string | null, reason: string) =>
     call('room_report', { p_room: room, p_user: user, p_kind: kind, p_item: item, p_reason: reason }),
   block: (user: string) => call('room_block', { p_user: user }),
@@ -68,7 +70,7 @@ const POLL_LIVE_MS = 15000;
 export function useRoom(id: string) {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [offset, setOffset] = useState(0);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const busy = useRef(false);
   const again = useRef(false);
@@ -89,7 +91,7 @@ export function useRoom(id: string) {
         setOffline(false);
       } while (again.current);
     } catch (e) {
-      if (e instanceof RoomError && e.gone) setGone(true);
+      if (e instanceof RoomError && e.gone) setGone(e.message);
       else setOffline(true);
     } finally {
       busy.current = false;

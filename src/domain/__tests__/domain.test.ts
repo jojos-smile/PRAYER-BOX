@@ -305,11 +305,11 @@ describe('Ma journée : statistiques du mois', () => {
 import { addCustomCategory, BACKGROUNDS, clampVolume, CONTAINER_COLORS, CONTAINERS, MELODIES, mergeSettings, startVolume } from '../settings';
 
 describe('paramètres', () => {
-  it('12 fonds, 12 mélodies, 10 contenants, 7 couleurs, volume de départ bas', () => {
+  it('12 fonds, 12 mélodies, 10 contenants, 13 couleurs, volume de départ bas', () => {
     expect(BACKGROUNDS).toHaveLength(12);
     expect(MELODIES).toHaveLength(12);
     expect(CONTAINERS).toHaveLength(10);
-    expect(CONTAINER_COLORS).toHaveLength(7);
+    expect(CONTAINER_COLORS).toHaveLength(13);
     expect(mergeSettings({ container: 'inconnu' as never, melody: 'x' as never }).container).toBe('bol');
     expect(mergeSettings({}).volume).toBeLessThanOrEqual(0.3);
     expect(startVolume(1)).toBe(0.5);

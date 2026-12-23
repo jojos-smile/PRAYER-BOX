@@ -1,12 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBackground, isDarkTop } from '../../components/AppBackground';
 import { Button } from '../../components/Button';
 import { RoomCharter } from '../../components/RoomCharter';
+import { InviteHero } from '../../components/InviteHero';
 import { RoomRules } from '../../components/RoomOptions';
-import { normalizeRoomCode, ROOM_CODE_LENGTH, ROOM_MAX_MEMBERS, RoomMode } from '../../domain/room';
+import { normalizeRoomCode, ROOM_CODE_LENGTH, ROOM_MAX_MEMBERS, RoomMode, sanctionText } from '../../domain/room';
 import { RoomHome, rooms } from '../../lib/rooms';
 import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
@@ -15,7 +17,7 @@ const openRoom = (id: string) => router.push({ pathname: '/salon', params: { id 
 
 /** Onglet « Invitation » : rejoindre un salon avec un code, ou créer le sien et inviter 6 personnes. */
 export default function Invitation() {
-  const { settings } = useAppState();
+  const { settings, ensureProfileOnline } = useAppState();
   const [home, setHome] = useState<RoomHome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -25,11 +27,15 @@ export default function Invitation() {
   const [busy, setBusy] = useState(false);
   const [charter, setCharter] = useState(false);
 
+  /** « Réessayer » relance ce qui a échoué. */
+  const retry = useRef<() => Promise<void>>(async () => {});
+
   const load = useCallback(async () => {
     try {
       setHome(await rooms.home());
       setError(null);
     } catch (e) {
+      retry.current = load;
       setError((e as Error).message);
     }
   }, []);
@@ -44,6 +50,7 @@ export default function Invitation() {
     if (busy) return;
     setBusy(true);
     onError(null);
+    retry.current = action;
     try {
       await action();
     } catch (e) {
@@ -55,6 +62,7 @@ export default function Invitation() {
 
   const join = () =>
     run(async () => {
+      await ensureProfileOnline();
       const r = await rooms.join(code);
       if (r.id) {
         setCode('');
@@ -64,6 +72,7 @@ export default function Invitation() {
 
   const create = () =>
     run(async () => {
+      await ensureProfileOnline();
       // Bol neutre et blanc au départ ; l'hôte change sa forme et sa couleur dans le salon.
       openRoom(await rooms.create(mode, seconds, 'bol', 'blanc'));
     });
@@ -84,10 +93,12 @@ export default function Invitation() {
           <Text style={[styles.title, light]}>Invitation</Text>
           <Text style={[styles.subtitle, light]}>Prie avec tes proches, jusqu’à {ROOM_MAX_MEMBERS} personnes dans un salon.</Text>
 
+          <InviteHero />
+
           {error && (
             <View style={styles.card}>
               <Text style={styles.error}>{error}</Text>
-              <Button label="Réessayer" variant="ghost" onPress={load} />
+              <Button label="Réessayer" variant="ghost" disabled={busy} onPress={() => run(() => retry.current())} />
             </View>
           )}
           {!home && !error && <ActivityIndicator color={colors.gold} style={{ marginTop: 40 }} />}
@@ -100,7 +111,14 @@ export default function Invitation() {
             </View>
           )}
 
-          {home?.terms && (
+          {home?.terms && home.sanction && (
+            <View style={[styles.card, { borderColor: colors.danger }]}>
+              <Text style={styles.h}>Accès aux salons suspendu</Text>
+              <Text style={styles.p}>Tu as été éjecté pour propos inappropriés. {sanctionText(home.sanction.until)}</Text>
+            </View>
+          )}
+
+          {home?.terms && !home.sanction && (
             <>
               {home.room_id && (
                 <View style={[styles.card, styles.current]}>
@@ -110,7 +128,7 @@ export default function Invitation() {
                 </View>
               )}
 
-              <View style={styles.card}>
+              <Card delay={80}>
                 <Text style={styles.h}>Rejoindre un salon de prière</Text>
                 <Text style={styles.p}>Tape le code donné par la personne qui t’invite.</Text>
                 <TextInput
@@ -132,9 +150,9 @@ export default function Invitation() {
                   </Text>
                 )}
                 <Button label="Rejoindre" variant="sage" disabled={busy || code.length < ROOM_CODE_LENGTH} onPress={join} />
-              </View>
+              </Card>
 
-              <View style={styles.card}>
+              <Card delay={220}>
                 <Text style={styles.h}>Créer mon salon et inviter</Text>
                 <Text style={styles.p}>Tu seras l’hôte. Invite jusqu’à {ROOM_MAX_MEMBERS - 1} personnes : elles doivent avoir installé Prière Box.</Text>
                 <RoomRules
@@ -145,8 +163,10 @@ export default function Invitation() {
                     if (p.seconds !== undefined) setSeconds(p.seconds);
                   }}
                 />
-                <Button label="Créer le salon" disabled={busy} onPress={create} style={{ marginTop: 8 }} />
-              </View>
+                <Breathing>
+                  <Button label="Créer le salon" disabled={busy} onPress={create} style={{ marginTop: 8 }} />
+                </Breathing>
+              </Card>
 
               {home.blocked.length > 0 && (
                 <View style={styles.card}>
@@ -186,6 +206,25 @@ export default function Invitation() {
       </SafeAreaView>
     </View>
   );
+}
+
+/** Carte qui glisse à sa place à l'ouverture. */
+function Card({ delay, children }: { delay: number; children: ReactNode }) {
+  return (
+    <Animated.View entering={FadeInDown.delay(delay).springify().damping(14)} style={styles.card}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Bouton qui respire doucement pour attirer l'œil. */
+function Breathing({ children }: { children: ReactNode }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [t]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: 1 + t.value * 0.035 }] }));
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
