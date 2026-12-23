@@ -1,6 +1,7 @@
 import { memo } from 'react';
+import { Image } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { AvatarConfig, eyeColorOf, HAIR_COLORS, SKINS } from '../domain/avatar';
+import { AvatarConfig, eyeColorOf, HAIR_COLORS, portraitOf, SKINS } from '../domain/avatar';
 
 function shade(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -141,8 +142,10 @@ function BeardShape({ cfg, color }: { cfg: AvatarConfig; color: string }) {
   }
 }
 
-/** Avatar de l'utilisateur : tête seule, style moderne et chaleureux. */
+/** Avatar de l'utilisateur : portrait du personnage 3D, ou tête dessinée pour les avatars plus anciens. */
 export const Avatar = memo(function Avatar({ config, size = 96, skinColor }: { config: AvatarConfig; size?: number; skinColor?: string }) {
+  const portrait = portraitOf(config);
+  if (portrait) return <Image source={{ uri: portrait }} style={{ width: size, height: size, borderRadius: size / 2 }} accessibilityIgnoresInvertColors />;
   const skin = skinColor ?? SKINS.find((s) => s.id === config.skin)?.color ?? SKINS[0].color;
   const hair = HAIR_COLORS.find((h) => h.id === config.hairColor)?.color ?? HAIR_COLORS[0].color;
   const eyes = eyeColorOf(config);

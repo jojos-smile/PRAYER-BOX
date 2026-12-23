@@ -32,7 +32,9 @@ export const ROOM_DURATIONS: { seconds: number; label: string }[] = [
 export interface RoomMember {
   id: string;
   name: string;
+  /** Sans portrait quand avatar_version est donnée : il se charge à part, une seule fois. */
   avatar: AvatarConfig;
+  avatar_version?: string;
   ready: boolean;
   /** Chaise occupée, de 0 à 6. */
   seat: number;
@@ -129,4 +131,22 @@ export function roomClock(startedAt: string | null, seconds: number, nowMs: numb
   const elapsed = (nowMs + offsetMs - Date.parse(startedAt)) / 1000;
   if (elapsed < 0) return { started: false, elapsed: 0, left: seconds, over: false };
   return { started: true, elapsed, left: Math.max(0, seconds - elapsed), over: seconds > 0 && elapsed >= seconds };
+}
+
+export interface LoadedAvatar {
+  id: string;
+  version: string;
+  avatar: AvatarConfig;
+}
+
+export type AvatarCache = ReadonlyMap<string, LoadedAvatar>;
+
+/** Personnes dont le portrait n'est pas encore chargé, ou a changé depuis. */
+export function missingAvatars(members: RoomMember[], cache: AvatarCache): string[] {
+  return members.filter((m) => m.avatar_version && cache.get(m.id)?.version !== m.avatar_version).map((m) => m.id);
+}
+
+/** Remet les portraits déjà chargés ; l'ancien reste affiché pendant que le nouveau arrive. */
+export function withAvatars<T extends { members: RoomMember[] }>(room: T, cache: AvatarCache): T {
+  return { ...room, members: room.members.map((m) => ({ ...m, avatar: (m.avatar_version && cache.get(m.id)?.avatar) || m.avatar })) };
 }
