@@ -218,6 +218,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setProfileDirty(uid, false);
     } catch (e) {
       const code = (e as { code?: string }).code;
+      if (code === '42501') throw new Error('Le serveur refuse l’accès à ton profil. Écris à l’éditeur en donnant ce code : 42501.');
       throw new Error(`Ton profil n’a pas pu être envoyé. Vérifie ta connexion et réessaie.${code ? ` (code ${code})` : ''}`);
     }
   }, [uid]);
