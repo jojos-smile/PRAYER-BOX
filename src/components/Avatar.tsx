@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Image } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { AvatarConfig, eyeColorOf, HAIR_COLORS, portraitOf, SKINS } from '../domain/avatar';
@@ -145,7 +145,9 @@ function BeardShape({ cfg, color }: { cfg: AvatarConfig; color: string }) {
 /** Avatar de l'utilisateur : portrait du personnage 3D, ou tête dessinée pour les avatars plus anciens. */
 export const Avatar = memo(function Avatar({ config, size = 96, skinColor }: { config: AvatarConfig; size?: number; skinColor?: string }) {
   const portrait = portraitOf(config);
-  if (portrait) return <Image source={{ uri: portrait }} style={{ width: size, height: size, borderRadius: size / 2 }} accessibilityIgnoresInvertColors />;
+  // Si l'image ne s'affiche pas, la tête dessinée prend sa place : jamais de rond vide.
+  const [broken, setBroken] = useState<string | null>(null);
+  if (portrait && portrait !== broken) return <Image source={{ uri: portrait }} onError={() => setBroken(portrait)} style={{ width: size, height: size, borderRadius: size / 2 }} accessibilityIgnoresInvertColors />;
   const skin = skinColor ?? SKINS.find((s) => s.id === config.skin)?.color ?? SKINS[0].color;
   const hair = HAIR_COLORS.find((h) => h.id === config.hairColor)?.color ?? HAIR_COLORS[0].color;
   const eyes = eyeColorOf(config);

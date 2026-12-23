@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { PortraitKeeper } from '../components/PortraitKeeper';
 import { MusicProvider } from '../lib/music';
 import { syncNotifications } from '../lib/notifications';
 import { AppStateProvider, useAppState } from '../state/AppState';
@@ -23,6 +24,7 @@ export default function RootLayout() {
     <AppStateProvider>
       <MusicProvider>
         <NotificationSync />
+        <PortraitKeeper />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
           {/* Le menu est un volet transparent : en le glissant vers le bas, on voit l'accueil dessous.
@@ -31,6 +33,8 @@ export default function RootLayout() {
             name="menu"
             options={{ presentation: 'transparentModal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: 'transparent' } }}
           />
+          {/* Glisser un curseur ne doit jamais fermer l'éditeur : on en sort par ses boutons. */}
+          <Stack.Screen name="profil" options={{ gestureEnabled: false }} />
         </Stack>
       </MusicProvider>
     </AppStateProvider>

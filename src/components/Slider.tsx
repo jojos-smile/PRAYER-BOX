@@ -26,6 +26,7 @@ export function Slider({
       onStartShouldSetPanResponder: () => true,
       // Laisse la page défiler si le geste est surtout vertical.
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy),
+      // Une fois le bouton déplacé, plus rien ne peut reprendre le geste.
       onPanResponderTerminationRequest: (_, g) => Math.abs(g.dy) > Math.abs(g.dx) * 1.5 && Math.abs(g.dx) < 8,
       onPanResponderGrant: (e) => { start.current = e.nativeEvent.locationX; latest.current.onChange(at(start.current)); },
       onPanResponderMove: (_, g) => latest.current.onChange(at(start.current + g.dx)),

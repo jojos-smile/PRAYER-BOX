@@ -22,14 +22,16 @@ export interface AvatarConfig {
   portrait?: string;
 }
 
-const MAX_PORTRAIT = 40000;
+const MAX_PORTRAIT = 60000;
+/** Une image unie se compresse en un motif qui se répète : sa fin n'emploie que quelques caractères. */
+const isBlankJpeg = (p: string) => new Set(p.slice(-260, -20)).size < 32;
 /**
  * Portrait affichable, ou null. Les avatars des autres membres d'un salon viennent du réseau :
- * seule une petite image intégrée est acceptée, jamais une adresse externe.
+ * seule une petite image intégrée est acceptée, jamais une adresse externe. Un portrait vide est refusé.
  */
 export function portraitOf(cfg: AvatarConfig): string | null {
   const p = cfg.portrait;
-  return typeof p === 'string' && p.length <= MAX_PORTRAIT && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p) ? p : null;
+  return typeof p === 'string' && p.length <= MAX_PORTRAIT && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(p) && !isBlankJpeg(p) ? p : null;
 }
 
 export const EYE_COLORS: { id: EyeColor; label: string; color: string }[] = [
