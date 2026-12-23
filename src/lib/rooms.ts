@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { RoomMode, RoomState } from '../domain/room';
+import { LoadedAvatar, missingAvatars, RoomMode, RoomState, withAvatars } from '../domain/room';
 import { ContainerColor, ContainerId } from '../domain/settings';
 import { supabase } from './supabase';
 
@@ -74,6 +74,7 @@ export function useRoom(id: string) {
   const [offline, setOffline] = useState(false);
   const busy = useRef(false);
   const again = useRef(false);
+  const avatars = useRef(new Map<string, LoadedAvatar>());
 
   const refresh = useCallback(async () => {
     if (busy.current) {
@@ -87,8 +88,15 @@ export function useRoom(id: string) {
         const sent = Date.now();
         const s = await call<RoomState>('room_state', { p_room: id });
         setOffset(Date.parse(s.server_now) - (sent + Date.now()) / 2);
-        setRoom(s);
+        setRoom(withAvatars(s, avatars.current));
         setOffline(false);
+        const missing = missingAvatars(s.members, avatars.current);
+        if (missing.length) {
+          // Sans gravité en cas d'échec : la tête dessinée reste affichée jusqu'à la prochaine lecture.
+          const loaded = await call<LoadedAvatar[]>('room_avatars', { p_room: id, p_users: missing }).catch(() => []);
+          loaded.forEach((a) => avatars.current.set(a.id, a));
+          if (loaded.length) setRoom(withAvatars(s, avatars.current));
+        }
       } while (again.current);
     } catch (e) {
       if (e instanceof RoomError && e.gone) setGone(e.message);

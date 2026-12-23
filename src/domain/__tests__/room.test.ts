@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { arrowTarget, departures, isValidMessage, normalizeRoomCode, roomClock, RoomMember, sanctionText, seatAngle, startBlocker } from '../room';
+import { arrowTarget, departures, isValidMessage, missingAvatars, normalizeRoomCode, roomClock, RoomMember, sanctionText, seatAngle, startBlocker, withAvatars } from '../room';
 
 const member = (name: string, ready: boolean, present = true) => ({ name, ready, present }) as RoomMember;
 
 describe('salons de prière', () => {
+  it('ne recharge un portrait que s’il a changé', () => {
+    const plain = { sex: 'femme' } as RoomMember['avatar'];
+    const full = { sex: 'femme', portrait: 'data:' } as RoomMember['avatar'];
+    const m = { ...member('Marie', true), id: 'a', avatar: plain, avatar_version: '1' };
+    const cache = new Map([['a', { id: 'a', version: '1', avatar: full }]]);
+    expect(missingAvatars([m], new Map())).toEqual(['a']);
+    expect(missingAvatars([m], cache)).toEqual([]);
+    expect(missingAvatars([{ ...m, avatar_version: '2' }], cache)).toEqual(['a']);
+    expect(withAvatars({ members: [m] }, cache).members[0].avatar).toBe(full);
+    // Serveur sans le script 0010 : l'avatar complet arrive déjà dans l'état du salon.
+    const old = { ...m, avatar: full, avatar_version: undefined };
+    expect(missingAvatars([old], new Map())).toEqual([]);
+    expect(withAvatars({ members: [old] }, new Map()).members[0].avatar).toBe(full);
+  });
   it('nettoie le code saisi', () => {
     expect(normalizeRoomCode(' ab-c 2d9zz')).toBe('ABC2D9');
   });
