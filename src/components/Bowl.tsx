@@ -75,7 +75,6 @@ export const Bowl = memo(function Bowl({
   const edge = c.edge;
   const dark = shade(fill, 0.08);
   const gid = `body-${variant}-${color}`;
-  const lightText = color === 'vert-fonce';
 
   useEffect(() => {
     if (pulse > 0) wobble.value = withSequence(withTiming(1, { duration: 90 }), withTiming(-1, { duration: 120 }), withSpring(0));
@@ -240,7 +239,7 @@ export const Bowl = memo(function Bowl({
       </Svg>
       {zone.front && paperLayer}
       <View style={[styles.labelWrap, { top: h * (labelTop[variant] ?? 0.56) }]} pointerEvents="none">
-        <Text style={[styles.label, { fontSize: Math.max(9, width * 0.05) }, lightText && { color: colors.goldLight }]}>{label}</Text>
+        <Text style={[styles.label, { fontSize: Math.max(9, width * 0.05) }]}>{label}</Text>
       </View>
     </Animated.View>
   );

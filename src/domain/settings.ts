@@ -3,7 +3,7 @@ export type BackgroundId =
   | 'arbre-fruite' | 'vague' | 'coucher-soleil' | 'plage';
 export type ContainerId =
   | 'bol' | 'boite' | 'tirelire' | 'coeur' | 'bible' | 'coffre' | 'tirelire-bois' | 'verre' | 'assiette' | 'bouteille';
-export type ContainerColor = 'blanc' | 'gris' | 'rose' | 'violet' | 'bleu' | 'vert-clair' | 'vert-fonce'
+export type ContainerColor = 'blanc' | 'gris' | 'rose' | 'violet' | 'bleu' | 'vert-clair'
   | 'tiffany' | 'beige' | 'orange' | 'mimosa' | 'amande' | 'marron-clair';
 export type MelodyId =
   | '1-piano-doux' | '2-piano-celeste' | '3-harpe' | '4-piano-pluie' | '5-acoustique' | '6-nature-oiseaux' | '7-meditation'
@@ -45,7 +45,6 @@ export const CONTAINER_COLORS: { id: ContainerColor; label: string; fill: string
   { id: 'violet', label: 'Violet clair', fill: '#E3D7F5', edge: '#B9A2DE' },
   { id: 'bleu', label: 'Bleu clair', fill: '#D3E6F8', edge: '#97BFE4' },
   { id: 'vert-clair', label: 'Vert clair', fill: '#D8EFD3', edge: '#9FCF95' },
-  { id: 'vert-fonce', label: 'Vert foncé', fill: '#3E6B48', edge: '#2A4B32' },
   { id: 'tiffany', label: 'Bleu Tiffany', fill: '#A5E3DE', edge: '#4DB5AC' },
   { id: 'beige', label: 'Beige', fill: '#EFE3CB', edge: '#C9B384' },
   { id: 'orange', label: 'Orange', fill: '#FFC58A', edge: '#E58A33' },
@@ -54,8 +53,8 @@ export const CONTAINER_COLORS: { id: ContainerColor; label: string; fill: string
   { id: 'marron-clair', label: 'Marron clair', fill: '#D2AB80', edge: '#9A6F43' },
 ];
 
-/** Couleurs successives du « + » de l'onglet Invitation : toutes, sauf le blanc et le vert foncé. */
-export const INVITE_COLORS = CONTAINER_COLORS.filter((c) => c.id !== 'blanc' && c.id !== 'vert-fonce').map((c) => c.edge);
+/** Couleurs successives du « + » de l'onglet Invitation : toutes, sauf le blanc. */
+export const INVITE_COLORS = CONTAINER_COLORS.filter((c) => c.id !== 'blanc').map((c) => c.edge);
 
 export function containerColor(id: ContainerColor) {
   return CONTAINER_COLORS.find((c) => c.id === id) ?? CONTAINER_COLORS[0];
@@ -146,6 +145,8 @@ export function mergeSettings(raw: Partial<Settings> | null | undefined): Settin
   const m = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
   if (!BACKGROUNDS.some((b) => b.id === m.background)) m.background = DEFAULT_SETTINGS.background;
   if (!CONTAINERS.some((c) => c.id === m.container)) m.container = DEFAULT_SETTINGS.container;
+  // Le vert foncé n'est plus proposé : ceux qui l'avaient choisi gardent un bol vert.
+  if ((m.containerColor as string) === 'vert-fonce') m.containerColor = 'vert-clair';
   if (!CONTAINER_COLORS.some((c) => c.id === m.containerColor)) m.containerColor = DEFAULT_SETTINGS.containerColor;
   if (!MELODIES.some((x) => x.id === m.melody)) m.melody = DEFAULT_SETTINGS.melody;
   if (!(PRAYER_MINUTES as readonly number[]).includes(m.prayerMinutes)) m.prayerMinutes = DEFAULT_PRAYER_MINUTES;

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { createAudioPlayer } from 'expo-audio';
+import { AudioPlayer, createAudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CoverStrokes, penPosition } from '../components/CoverStrokes';
 import { FireLetters } from '../components/FireLetters';
 import { FlamingSword, SWORD_H, SWORD_W } from '../components/FlamingSword';
 import { HandwrittenVerse } from '../components/HandwrittenVerse';
@@ -26,16 +27,27 @@ const PAGE_H = 190;
 const ease = Easing.inOut(Easing.cubic);
 
 const RAYS = 40;
-const DURATION_MS = 15000;
-/** Taille de l'épée une fois placée au-dessus du logo. */
-const SWORD_END_SCALE = 0.45;
+/** Amplitude de la danse du logo, de gauche à droite. */
+const DANCE_X = 10;
+const DURATION_MS = 17000;
+/** L'épée se tient comme un stylo pour dessiner : taille et inclinaison. */
+const SWORD_DRAW_SCALE = 0.6;
+const SWORD_DRAW_ANGLE = -40;
+/** Distance entre le centre de l'épée et sa pointe. */
+const SWORD_TIP = SWORD_H * 0.48;
+/** Taille de l'épée une fois placée à côté de « BOX ». */
+const SWORD_END_SCALE = 0.38;
+/** Le logo se décale un peu à gauche pour laisser la place à l'épée. */
+const LOGO_SHIFT = 14;
+/** Hauteur de la ligne « By brother JYV ». */
+const BY_H = 22;
 
 /**
- * Animation d'ouverture (15 s) : la page rebondit 4 s pendant qu'une main métisse écrit
+ * Animation d'ouverture (17 s) : la page rebondit 4 s pendant qu'une main métisse écrit
  * « Priez sans cesse » (1 Thessaloniciens 5:17) au stylo plume noir, avec un son d'écriture ;
  * pendant ce temps, des flammes tombent du ciel et apportent une à une les lettres de « PRIÈRE BOX » ;
- * l'écriture se transforme en épée surmontée d'une flamme, qui danse de gauche à droite,
- * puis se place entre la Bible et « PRIÈRE BOX » quand la Bible apparaît ;
+ * l'écriture se transforme en épée surmontée d'une flamme, dont la pointe dessine la couverture
+ * de la Bible ; la Bible se matérialise et l'épée va danser de gauche à droite à côté de « BOX » ;
  * le logo danse, la Bible s'ouvre sur Matthieu 6:33 et 40 rayons de lumière éclairent l'écran.
  * Le bouton « Passer » n'apparaît qu'avec la Bible.
  */
@@ -45,7 +57,7 @@ export default function Intro() {
   const rayLength = Math.hypot(width, height) * 1.1;
 
   const star = useSharedValue(0); // 0 → 1 apparition, 1 → 2 grossissement
-  const logo = useSharedValue(0); // « par JYV »
+  const logo = useSharedValue(0); // « By brother JYV »
   const swordSway = useSharedValue(0); // -1 à gauche → 1 à droite
   const book = useSharedValue(0);
   const cover = useSharedValue(0); // 0 fermé → 180 ouvert (degrés)
@@ -64,11 +76,15 @@ export default function Intro() {
   const handOn = useSharedValue(0);
   const morph = useSharedValue(0); // 0 écriture → 1 transformée en épée
   const sword = useSharedValue(0); // apparition de l'épée
-  const swordMove = useSharedValue(0); // 0 au centre → 1 au-dessus du logo
+  const aim = useSharedValue(0); // 0 dressée au centre → 1 pointe posée pour dessiner
+  const draw = useSharedValue(0); // tracé de la couverture
+  const swordMove = useSharedValue(0); // 0 sur la Bible → 1 à côté de « BOX »
   const [showSkip, setShowSkip] = useState(false);
-  // Positions mesurées pour envoyer l'épée juste au-dessus du logo.
-  const layout = useRef({ stageY: 0, stageH: 0, logoY: 0 });
+  // Positions mesurées pour envoyer l'épée à droite de « BOX ».
+  const layout = useRef({ stageY: 0, stageH: 0, logoY: 0, logoH: 0, logoW: 0 });
+  const swordDX = useSharedValue(0);
   const swordDY = useSharedValue(0);
+  const player = useRef<AudioPlayer | null>(null);
 
   const finish = () => {
     updateFlags({ introSeen: true });
@@ -98,42 +114,46 @@ export default function Intro() {
     const MORPH_AT = B + 400;
     morph.value = withDelay(MORPH_AT, withTiming(1, { duration: 900, easing: ease }));
     sword.value = withDelay(MORPH_AT + 500, withTiming(1, { duration: 700, easing: Easing.out(Easing.back(1.6)) }));
-    // L'épée danse de gauche à droite jusqu'à la fin.
-    swordSway.value = withDelay(
-      MORPH_AT + 1200,
-      withSequence(withTiming(1, { duration: 450, easing: ease }), withRepeat(withSequence(withTiming(-1, { duration: 900, easing: ease }), withTiming(1, { duration: 900, easing: ease })), -1, false)),
-    );
-    // La Bible apparaît : l'épée se place au-dessus de « PRIÈRE BOX » et « Passer » s'affiche.
-    const BIBLE_AT = B + 3400;
-    logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
-    swordMove.value = withDelay(BIBLE_AT, withTiming(1, { duration: 1000, easing: ease }));
-    const skip = setTimeout(() => setShowSkip(true), BIBLE_AT);
-    // Petite mélodie (5 s) quand la Bible s'ouvre.
-    const bibleTune = setTimeout(() => {
+    // Musique entraînante (120 battements par minute) : les danses suivent son rythme, un battement toutes les 500 ms.
+    const tune = setTimeout(() => {
       try {
-        const p = createAudioPlayer(require('../../assets/sfx/bible.m4a'));
+        const p = createAudioPlayer(require('../../assets/sfx/ouverture.m4a'));
         p.volume = 0.6;
         p.play();
-        setTimeout(() => p.remove(), 5500);
+        player.current = p;
       } catch {}
-    }, BIBLE_AT + 700);
-    danceX.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 650, easing: ease }), withTiming(-1, { duration: 650, easing: ease })), -1, true));
-    danceY.value = withDelay(B + 3000, withRepeat(withSequence(withTiming(1, { duration: 420, easing: ease }), withTiming(-1, { duration: 420, easing: ease })), -1, true));
+    }, MORPH_AT);
+    // La pointe de l'épée dessine la couverture, puis la Bible se matérialise.
+    aim.value = withDelay(MORPH_AT + 1200, withTiming(1, { duration: 500, easing: ease }));
+    draw.value = withDelay(MORPH_AT + 1700, withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.quad) }));
+    const BIBLE_AT = MORPH_AT + 4300;
+    logo.value = withDelay(B + 2600, withTiming(1, { duration: 900, easing: ease }));
+    const skip = setTimeout(() => setShowSkip(true), BIBLE_AT);
+    // L'épée rejoint « BOX » et danse de gauche à droite jusqu'à la fin.
+    swordMove.value = withDelay(BIBLE_AT + 300, withTiming(1, { duration: 900, easing: ease }));
+    swordSway.value = withDelay(
+      BIBLE_AT + 1200,
+      withSequence(withTiming(1, { duration: 250, easing: ease }), withRepeat(withSequence(withTiming(-1, { duration: 500, easing: ease }), withTiming(1, { duration: 500, easing: ease })), -1, false)),
+    );
+    danceX.value = withDelay(MORPH_AT + 3000, withRepeat(withSequence(withTiming(1, { duration: 500, easing: ease }), withTiming(-1, { duration: 500, easing: ease })), -1, true));
+    danceY.value = withDelay(MORPH_AT + 3000, withRepeat(withSequence(withTiming(1, { duration: 250, easing: ease }), withTiming(-1, { duration: 250, easing: ease })), -1, true));
     book.value = withDelay(BIBLE_AT, withTiming(1, { duration: 800, easing: ease }));
-    cover.value = withDelay(BIBLE_AT + 700, withTiming(180, { duration: 1300, easing: ease }));
-    sheet1.value = withDelay(BIBLE_AT + 1200, withTiming(180, { duration: 1100, easing: ease }));
-    sheet2.value = withDelay(BIBLE_AT + 1500, withTiming(180, { duration: 1100, easing: ease }));
-    light.value = withDelay(BIBLE_AT + 2000, withTiming(1, { duration: 1000 }));
-    verse.value = withDelay(BIBLE_AT + 2100, withTiming(1, { duration: 1200 }));
+    cover.value = withDelay(BIBLE_AT + 1200, withTiming(180, { duration: 1300, easing: ease }));
+    sheet1.value = withDelay(BIBLE_AT + 1700, withTiming(180, { duration: 1100, easing: ease }));
+    sheet2.value = withDelay(BIBLE_AT + 2000, withTiming(180, { duration: 1100, easing: ease }));
+    light.value = withDelay(BIBLE_AT + 2500, withTiming(1, { duration: 1000 }));
+    verse.value = withDelay(BIBLE_AT + 2600, withTiming(1, { duration: 1200 }));
     // 40 rayons de lumière, un par un, puis tout l'écran s'illumine.
-    rays.value = withDelay(BIBLE_AT + 2300, withTiming(RAYS, { duration: 3200, easing: Easing.linear }));
-    glow.value = withDelay(BIBLE_AT + 5300, withSequence(withTiming(1, { duration: 1000 }), withTiming(0.6, { duration: 800 })));
+    rays.value = withDelay(BIBLE_AT + 2800, withTiming(RAYS, { duration: 3200, easing: Easing.linear }));
+    glow.value = withDelay(BIBLE_AT + 5900, withSequence(withTiming(1, { duration: 1000 }), withTiming(0.6, { duration: 800 })));
     const t = setTimeout(finish, DURATION_MS);
     return () => {
       clearTimeout(t);
       clearTimeout(sound);
       clearTimeout(skip);
-      clearTimeout(bibleTune);
+      clearTimeout(tune);
+      player.current?.remove();
+      player.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -141,8 +161,9 @@ export default function Intro() {
   const computeSwordTarget = () => {
     const l = layout.current;
     if (!l.stageH || !l.logoY) return;
-    // Centre de l'épée au départ : centre de la scène ; à l'arrivée : entre la Bible et le logo.
-    swordDY.value = l.logoY - (SWORD_H * SWORD_END_SCALE) / 2 - 16 - (l.stageY + l.stageH / 2);
+    // Décalage depuis le centre de la scène : juste à droite du mot, à la hauteur des lettres.
+    swordDX.value = l.logoW / 2 - LOGO_SHIFT + 24;
+    swordDY.value = l.logoY + (l.logoH - BY_H) / 2 - (l.stageY + l.stageH / 2);
   };
 
   // L'écriture se resserre en une ligne verticale lumineuse, puis laisse place à l'épée.
@@ -155,14 +176,20 @@ export default function Intro() {
     transform: [{ scaleY: interpolate(morph.value, [0, 1], [0.2, 1]) }],
   }));
   const swordStyle = useAnimatedStyle(() => {
-    const k = 1 - swordMove.value * (1 - SWORD_END_SCALE);
+    const mix = (from: number, to: number, k: number) => from + (to - from) * k;
+    const rad = (SWORD_DRAW_ANGLE * Math.PI) / 180;
+    const pen = penPosition(draw.value);
+    const go = swordMove.value;
+    // Position qui pose la pointe de l'épée sur le trait en cours.
+    const drawX = pen.x - Math.sin(rad) * SWORD_TIP * SWORD_DRAW_SCALE;
+    const drawY = pen.y + Math.cos(rad) * SWORD_TIP * SWORD_DRAW_SCALE;
     return {
       opacity: sword.value,
       transform: [
-        { translateX: swordSway.value * width * 0.27 },
-        { translateY: swordDY.value * swordMove.value },
-        { scale: interpolate(sword.value, [0, 1], [0.2, 1]) * k },
-        { rotate: `${swordSway.value * 20}deg` },
+        { translateX: mix(drawX * aim.value, swordDX.value + danceX.value * DANCE_X + swordSway.value * 6, go) },
+        { translateY: mix(drawY * aim.value, swordDY.value, go) },
+        { scale: interpolate(sword.value, [0, 1], [0.2, 1]) * mix(mix(1, SWORD_DRAW_SCALE, aim.value), SWORD_END_SCALE, go) },
+        { rotate: `${mix(SWORD_DRAW_ANGLE * aim.value, swordSway.value * 20, go)}deg` },
       ],
     };
   });
@@ -174,7 +201,7 @@ export default function Intro() {
   }));
   const logoStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: danceX.value * 26 },
+      { translateX: danceX.value * DANCE_X - LOGO_SHIFT * swordMove.value },
       { translateY: danceY.value * 10 },
       { rotate: `${danceX.value * 4}deg` },
     ],
@@ -185,7 +212,7 @@ export default function Intro() {
     transform: [
       // Fermé, le livre est centré sur sa couverture ; ouvert, sur ses deux pages.
       { translateX: interpolate(cover.value, [0, 90], [-PAGE_W / 2, 0], 'clamp') },
-      { scale: interpolate(book.value, [0, 1], [0.8, 1]) * interpolate(cover.value, [158, 180], [0.97, 1], 'clamp') },
+      { scale: interpolate(cover.value, [158, 180], [0.97, 1], 'clamp') },
     ],
   }));
   const coverStyle = useAnimatedStyle(() => ({
@@ -263,6 +290,7 @@ export default function Intro() {
               </View>
             </Animated.View>
           </Animated.View>
+          <CoverStrokes progress={draw} fade={book} />
           {/* L'épée est centrée sur la scène, au premier plan */}
           <Animated.View pointerEvents="none" style={[styles.sword, swordStyle]}>
             <FlamingSword fire="tip" />
@@ -271,12 +299,12 @@ export default function Intro() {
         <Animated.View
           style={[styles.logo, logoStyle]}
           onLayout={(e) => {
-            layout.current = { ...layout.current, logoY: e.nativeEvent.layout.y };
+            layout.current = { ...layout.current, logoY: e.nativeEvent.layout.y, logoH: e.nativeEvent.layout.height, logoW: e.nativeEvent.layout.width };
             computeSwordTarget();
           }}
         >
           <FireLetters text="PRIÈRE BOX" startAt={600} step={300} fall={height} />
-          <Animated.Text style={[styles.logoBy, byStyle]}>par JYV</Animated.Text>
+          <Animated.Text style={[styles.logoBy, byStyle]}>By brother JYV</Animated.Text>
         </Animated.View>
       </SafeAreaView>
       </Animated.View>
@@ -314,7 +342,7 @@ const styles = StyleSheet.create({
   crossH: { position: 'absolute', width: 38, height: 8, borderRadius: 2, backgroundColor: colors.gold, top: 54 },
   skipText: { color: colors.textMuted, fontSize: 15 },
   logo: { marginBottom: 48, alignItems: 'center' },
-  logoBy: { fontSize: 14, color: colors.textMuted, marginTop: 4, letterSpacing: 2 },
+  logoBy: { fontSize: 14, lineHeight: BY_H - 4, color: colors.textMuted, marginTop: 4, letterSpacing: 2 },
   stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   star: {
     position: 'absolute',

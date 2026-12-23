@@ -141,7 +141,7 @@ TES DONNÉES T'APPARTIENNENT
 ## 6. Avant de soumettre : vérifier
 
 - [ ] Le dépôt GitHub est passé en **privé**.
-- [ ] Les 10 scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase.
+- [ ] Tous les scripts SQL (`supabase/migrations/`) ont été exécutés dans Supabase, dans l'ordre des numéros. `0011_droits_tables.sql` corrige l'erreur 42501 (accès refusé aux tables).
 - [ ] Le lien public de la politique de confidentialité s'ouvre bien dans une fenêtre de navigation privée.
 - [ ] Un compte de test existe et fonctionne.
 - [ ] Tu as testé l'app une dernière fois avec `npx expo start`.
