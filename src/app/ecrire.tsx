@@ -10,13 +10,13 @@ import { Chip } from '../components/Chip';
 import { bowlSubjects } from '../domain/bowl';
 import { categoryId, categoryLabel, Family, FAMILIES, OTHER_FAMILY_ID } from '../domain/categories';
 import { createSubject } from '../domain/subjects';
-import { countWords, MAX_SUBJECT_WORDS } from '../domain/words';
+import { countWords, fitsSubject, isValidSubjectText, MAX_SUBJECT_WORDS } from '../domain/words';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
 const ease = Easing.inOut(Easing.cubic);
 
-/** « + ÉCRIRE MES SUJETS » : famille → sujet → texte (20 mots) → dépôt animé dans le bol. */
+/** « + ÉCRIRE MES SUJETS » : famille → sujet → texte (40 mots) → dépôt animé dans le bol. */
 export default function Ecrire() {
   const { subjects, applySubjects, settings } = useAppState();
   const capacity = settings.bowlCapacity;
@@ -28,7 +28,7 @@ export default function Ecrire() {
   const [dropping, setDropping] = useState(false);
 
   const words = countWords(text);
-  const valid = words >= 1 && words <= MAX_SUBJECT_WORDS;
+  const valid = isValidSubjectText(text);
   const bowlFull = bowlSubjects(subjects).length >= capacity;
 
   const roll = useSharedValue(0); // 0 → texte, 1 → papier enroulé
@@ -43,8 +43,8 @@ export default function Ecrire() {
   }));
 
   const onChangeText = (t: string) => {
-    // Limite stricte : on n'accepte pas un 21e mot.
-    if (countWords(t) > MAX_SUBJECT_WORDS) return;
+    // Limite stricte : on n'accepte pas un 41e mot.
+    if (!fitsSubject(t)) return;
     setText(t);
     setError(null);
   };
@@ -53,7 +53,7 @@ export default function Ecrire() {
     if (!catId || !valid || dropping) return;
     const r = applySubjects((list, now) => createSubject(list, Crypto.randomUUID(), catId, text, toBowl, now, capacity));
     if (!r.ok) {
-      setError(r.error === 'bowl_full' ? `Ton bol contient déjà ${capacity} sujets. Garde celui-ci dans ta bibliothèque.` : 'Sujet invalide : 1 à 20 mots.');
+      setError(r.error === 'bowl_full' ? `Ton bol contient déjà ${capacity} sujets. Garde celui-ci dans ta bibliothèque.` : `Sujet invalide : 1 à ${MAX_SUBJECT_WORDS} mots.`);
       return;
     }
     if (!toBowl) return router.back();
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 14, color: colors.textMuted, marginTop: 8, marginBottom: 8 },
   input: { backgroundColor: colors.beige, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: colors.text },
   card: { backgroundColor: '#FFFDF7', borderRadius: radius.md, borderWidth: 1, borderColor: colors.beigeDark, padding: 16 },
-  textArea: { minHeight: 120, fontSize: 18, lineHeight: 26, color: colors.text, textAlignVertical: 'top' },
+  textArea: { minHeight: 170, fontSize: 18, lineHeight: 26, color: colors.text, textAlignVertical: 'top' },
   counter: { alignSelf: 'flex-end', fontSize: 13, color: colors.textMuted, marginTop: 6, fontVariant: ['tabular-nums'] },
   paper: { position: 'absolute', left: 0, right: 0, top: 140, alignItems: 'center' },
   error: { color: colors.danger, marginTop: 12, fontSize: 14 },
