@@ -14,7 +14,7 @@ import { bowlSubjects, clampPrayerSeconds, drawSubject, Subject } from '../domai
 import { categoryLabel, familyOf } from '../domain/categories';
 import { dayKey } from '../domain/dates';
 import { editText, markAnswered, markDrawn, moveToTrash, setTestimony } from '../domain/subjects';
-import { countWords, MAX_SUBJECT_WORDS } from '../domain/words';
+import { countWords, fitsSubject, MAX_SUBJECT_WORDS } from '../domain/words';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
@@ -149,6 +149,9 @@ export default function Priere() {
 
   const family = subject ? familyOf(subject.categoryId) : undefined;
   const bowlCount = bowlSubjects(subjects).length;
+  // Un sujet long (jusqu'à 40 mots) s'écrit plus petit pour laisser les boutons visibles, surtout sur un petit téléphone.
+  const long = countWords(subject?.text ?? '') > 20;
+  const small = height < 700;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -162,9 +165,9 @@ export default function Priere() {
         {phase === 'praying' ? (
           <View style={styles.center}>
             <Text style={styles.prayingCat}>{subject && categoryLabel(subject.categoryId)}</Text>
-            <Text style={styles.prayingText}>{subject?.text}</Text>
-            <View style={{ marginVertical: 28 }}>
-              <PrayerTimer secondsLeft={left} totalSeconds={total} />
+            <Text style={[styles.prayingText, long && styles.prayingLong]}>{subject?.text}</Text>
+            <View style={{ marginVertical: long && small ? 16 : 28 }}>
+              <PrayerTimer secondsLeft={left} totalSeconds={total} size={long && small ? 170 : undefined} />
             </View>
             <Text style={styles.soft}>Prends ton temps : le chronomètre t'accompagne, il ne t'oblige pas.</Text>
             <Button label="PRIÈRE TERMINÉE" onPress={finishPrayer} style={{ marginTop: 22, alignSelf: 'stretch' }} />
@@ -195,7 +198,7 @@ export default function Priere() {
                   <>
                     <TextInput
                       value={draft}
-                      onChangeText={(t) => countWords(t) <= MAX_SUBJECT_WORDS && setDraft(t)}
+                      onChangeText={(t) => fitsSubject(t) && setDraft(t)}
                       style={styles.editInput}
                       multiline
                       autoFocus
@@ -205,7 +208,7 @@ export default function Priere() {
                     </Text>
                   </>
                 ) : (
-                  <Text style={styles.paperText}>{subject?.text}</Text>
+                  <Text style={[styles.paperText, long && styles.paperLong]}>{subject?.text}</Text>
                 )}
               </Animated.View>
             </Animated.View>
@@ -254,7 +257,7 @@ export default function Priere() {
       {(phase === 'drawing' || phase === 'reveal' || phase === 'leaving' || phase === 'editing') && (
         <View style={styles.bottom} pointerEvents="none">
           <TrashCan size={46} shake={trashShake} />
-          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={170} shaking={phase === 'drawing'} variant={settings.container} color={settings.containerColor} />
+          <Bowl count={bowlCount} label="SUJETS DE PRIÈRE" width={small ? 110 : 170} shaking={phase === 'drawing'} variant={settings.container} color={settings.containerColor} />
           <Bowl count={subjects.filter((s) => s.status === 'answered').length} label="EXAUCÉES" width={64} glow={exitTo === 'answered'} />
         </View>
       )}
@@ -309,7 +312,8 @@ const styles = StyleSheet.create({
   paperCat: { fontSize: 14, fontWeight: '700', color: colors.sageDark, flexShrink: 1 },
   edit: { fontSize: 22, color: colors.gold },
   paperText: { fontSize: 22, lineHeight: 31, color: colors.text, fontStyle: 'italic' },
-  editInput: { fontSize: 18, lineHeight: 26, color: colors.text, backgroundColor: colors.beige, borderRadius: radius.sm, padding: 12, minHeight: 90, textAlignVertical: 'top' },
+  paperLong: { fontSize: 18, lineHeight: 25 },
+  editInput: { fontSize: 18, lineHeight: 26, color: colors.text, backgroundColor: colors.beige, borderRadius: radius.sm, padding: 12, minHeight: 150, textAlignVertical: 'top' },
   counter: { alignSelf: 'flex-end', fontSize: 13, color: colors.textMuted, marginTop: 6 },
   actions: { marginTop: 26 },
   trashLink: { alignSelf: 'center', padding: 14 },
@@ -319,6 +323,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', marginTop: 10 },
   prayingCat: { fontSize: 14, fontWeight: '700', color: colors.sageDark },
   prayingText: { fontSize: 20, lineHeight: 28, color: colors.text, textAlign: 'center', marginTop: 8, fontStyle: 'italic' },
+  prayingLong: { fontSize: 17, lineHeight: 24 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 24, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-evenly' },
   testimonyTitle: { fontSize: 20, fontWeight: '800', color: colors.text, textAlign: 'center' },
   testimonyInput: { marginTop: 14, minHeight: 120 },

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { ROOM_MAX_SUBJECTS_EACH, RoomState } from '../domain/room';
-import { countWords, isValidSubjectText, MAX_SUBJECT_WORDS } from '../domain/words';
+import { countWords, fitsSubject, isValidSubjectText, MAX_SUBJECT_WORDS } from '../domain/words';
 import { colors, radius } from '../theme';
 import { Button } from './Button';
 
@@ -79,7 +79,7 @@ export function RoomSubjects({ room, locked, onSave, onDelete, onDragging }: {
         <Animated.View style={[styles.paper, paper]}>
           <TextInput
             value={text}
-            onChangeText={(t) => countWords(t) <= MAX_SUBJECT_WORDS && setText(t)}
+            onChangeText={(t) => fitsSubject(t) && setText(t)}
             placeholder="Écris un sujet de prière…"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Sujet de prière"
@@ -141,7 +141,7 @@ export function RoomSubjects({ room, locked, onSave, onDelete, onDragging }: {
 const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 14, marginBottom: 8 },
   paper: { backgroundColor: '#FFFDF7', borderRadius: radius.md, borderWidth: 1, borderColor: colors.beigeDark, padding: 12 },
-  input: { fontSize: 17, lineHeight: 24, minHeight: 56, color: colors.text, textAlignVertical: 'top' },
+  input: { fontSize: 17, lineHeight: 24, minHeight: 96, color: colors.text, textAlignVertical: 'top' },
   count: { alignSelf: 'flex-end', fontSize: 12, color: colors.textMuted },
   handle: { marginTop: 6, paddingVertical: 12, borderRadius: radius.sm, backgroundColor: colors.beige, alignItems: 'center' },
   handleText: { fontSize: 14, fontWeight: '700', color: colors.sageDark },

@@ -18,15 +18,17 @@ function subj(id: string, draws: string[] = [], status: Subject['status'] = 'bow
 }
 const toDay = (iso: string) => dayKey(new Date(iso));
 
-describe('sujets : limite de 20 mots', () => {
+describe('sujets : limite de 40 mots', () => {
   it('compte les mots', () => {
     expect(countWords('')).toBe(0);
     expect(countWords("  Prier pour  l'Éternel ")).toBe(3);
   });
-  it('accepte 20 mots, refuse 21 et le vide', () => {
+  it('accepte 40 mots, refuse 41, le vide et un texte trop long pour la base', () => {
     const w = (n: number) => Array(n).fill('mot').join(' ');
     expect(isValidSubjectText(w(MAX_SUBJECT_WORDS))).toBe(true);
-    expect(isValidSubjectText(w(21))).toBe(false);
+    expect(MAX_SUBJECT_WORDS).toBe(40);
+    expect(isValidSubjectText(w(41))).toBe(false);
+    expect(isValidSubjectText('a'.repeat(401))).toBe(false);
     expect(isValidSubjectText('   ')).toBe(false);
   });
 });
@@ -181,9 +183,9 @@ import { clampPrayerSeconds, formatClock } from '../bowl';
 
 describe('sujets : cycle de vie', () => {
   const t = new Date(2026, 11, 16, 9, 0);
-  it('crée, refuse 21 mots, bloque le 71e sans rien supprimer', () => {
+  it('crée, refuse 41 mots, bloque le 71e sans rien supprimer', () => {
     let list: Subject[] = [];
-    expect(createSubject(list, 'x', 'c', Array(21).fill('a').join(' '), true, t).ok).toBe(false);
+    expect(createSubject(list, 'x', 'c', Array(41).fill('a').join(' '), true, t).ok).toBe(false);
     for (let i = 0; i < 70; i++) {
       const r = createSubject(list, `s${i}`, 'c', 'Prier pour ma famille', true, t);
       if (!r.ok) throw new Error('inattendu');
