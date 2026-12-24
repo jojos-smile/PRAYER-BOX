@@ -32,3 +32,5 @@ const SHEETS: Record<string, ImageSourcePropType> = {
   'homme-top': require('../../assets/avatar/miniatures/homme-top.jpg'),
 };
 export const sheetOf = (sex: Sex, key: string): ImageSourcePropType | undefined => SHEETS[`${sex}-${key}`];
+/** Portraits des six amis du bandeau « Invitation ». */
+export const FRIENDS_SHEET: ImageSourcePropType = require('../../assets/avatar/miniatures/amis.jpg');
