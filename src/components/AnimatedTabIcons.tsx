@@ -39,25 +39,38 @@ export function SpinningWheelIcon({ color, trigger }: { color: string; trigger: 
 const HOPS = INVITE_COLORS.length;
 const HOP_STOPS = Array.from({ length: HOPS + 1 }, (_, i) => i);
 
-/** « Invitation » : le « + » saute pendant 3 secondes en changeant de couleur à chaque bond. */
+/** « Invitation » : le bonhomme rebondit une fois, pendant que le « + » saute 3 secondes en changeant de couleur à chaque bond. */
 export function JumpingInviteIcon({ color, trigger }: { color: string; trigger: number }) {
   const t = useSharedValue(0); // nombre de bonds effectués
   const on = useSharedValue(0);
+  const hop = useSharedValue(0); // hauteur du bonhomme : négative quand il se tasse
   useEffect(() => {
     if (!trigger) return;
     t.value = 0;
     on.value = 1;
     t.value = withTiming(HOPS, { duration: 3000, easing: Easing.linear });
     on.value = withDelay(3000, withTiming(0, { duration: 1 }));
-  }, [trigger, t, on]);
+    hop.value = withSequence(
+      withTiming(-0.25, { duration: 110, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: 230, easing: Easing.out(Easing.quad) }),
+      withTiming(-0.2, { duration: 230, easing: Easing.in(Easing.quad) }),
+      withTiming(0, { duration: 140, easing: Easing.out(Easing.quad) }),
+    );
+  }, [trigger, t, on, hop]);
+  const person = useAnimatedStyle(() => {
+    const squash = Math.min(0, hop.value);
+    return { transform: [{ translateY: -10 * Math.max(0, hop.value) - squash * 5 }, { scaleX: 1 - squash * 0.5 }, { scaleY: 1 + squash * 0.7 }] };
+  });
   const plus = useAnimatedStyle(() => {
-    const hop = Math.abs(Math.sin(t.value * Math.PI)) * on.value;
-    return { transform: [{ translateY: -13 * hop }, { rotate: `${t.value * 90}deg` }, { scale: 1 + 0.45 * hop }] };
+    const jump = Math.abs(Math.sin(t.value * Math.PI)) * on.value;
+    return { transform: [{ translateY: -13 * jump }, { rotate: `${t.value * 90}deg` }, { scale: 1 + 0.45 * jump }] };
   });
   const tint = useAnimatedStyle(() => ({ backgroundColor: on.value ? interpolateColor(t.value, HOP_STOPS, [...INVITE_COLORS, color]) : color }));
   return (
     <View>
-      <PersonIcon color={color} />
+      <Animated.View style={person}>
+        <PersonIcon color={color} />
+      </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.plus, plus]}>
         <Animated.View style={[styles.plusH, tint]} />
         <Animated.View style={[styles.plusV, tint]} />

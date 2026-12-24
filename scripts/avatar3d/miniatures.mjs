@@ -1,5 +1,5 @@
 /**
- * Étape 7 : miniatures des choix de l'éditeur, une planche par sexe et par caractéristique.
+ * Étape 7 : miniatures des choix de l'éditeur, une planche par sexe et par caractéristique, et portraits du bandeau « Invitation ».
  *
  *   npm i --no-save esbuild playwright && node scripts/avatar3d/miniatures.mjs [filtre]
  *
@@ -28,6 +28,15 @@ const FRAMES = {
   ears: [1.5, 2.9, .2, .1], beard: [1.65, 2.5, .3, .4], scar: [1.65, 2.1, .3, .4],
   top: [5.1, 5.9, .35, 0], jacket: [5.2, 6.1, .35, 0], bottom: [-4.6, 9.6, .35, 0], dress: [-7.2, 14.2, .35, 0], shoes: [-.75, 3.8, .75, .25],
 };
+// Bandeau « Invitation » : six adultes, cadrés comme les portraits de l'appli.
+const FRIENDS = [
+  { sex: 'femme', skinTone: .78, face: 'ovale', hairStyle: 'tresses', hairLength: .5, eyeSize: .4, lips: 'epaisses', wrinkles: .35, top: 'elegant', topColor: 'bordeaux' },
+  { sex: 'homme', skinTone: .2, face: 'carre', hairStyle: 'raie', hairTone: .27, beard: 'courte', eyeSize: .35, wrinkles: .5, browThickness: .65, jacket: 'classique', jacketColor: 'bleu' },
+  { sex: 'femme', skinTone: .5, face: 'diamant', hairStyle: 'ondule', hairTone: .15, eyeSize: .4, wrinkles: .3, top: 'chemisier', topColor: 'blanc' },
+  { sex: 'homme', skinTone: .82, face: 'rectangulaire', hairStyle: 'degrade', beard: 'pleine', eyeSize: .35, nose: 'large', wrinkles: .45, jacket: 'elegante', jacketColor: 'noir' },
+  { sex: 'femme', skinTone: .16, face: 'ovale', hairStyle: 'carre', hairTone: .45, eyeSize: .4, eyeColor: 'bleu', wrinkles: .45, top: 'long', topColor: 'vert' },
+  { sex: 'homme', skinTone: .5, face: 'ovale', hairStyle: 'crepus', hairTone: .9, beard: 'bouc', eyeSize: .35, wrinkles: .75, top: 'ouvert', topColor: 'beige' },
+];
 window.go = async () => {
   const c = document.createElement('canvas'); c.width = ${SIZE * 4}; c.height = ${SIZE * 2};
   const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: true });
@@ -37,6 +46,7 @@ window.go = async () => {
   const camera = r.camera.bind(r);
   let view = null;
   r.camera = (v, aspect) => {
+    if (!view) return camera(v, aspect);
     const { floor, top } = r.frame, y = (view[0] > 0 ? top : floor) - view[0] + .6;
     r.frame.floor = y - view[1] / 2.6; r.frame.top = y + view[1] / 2.6;
     const m = camera({ ...v, zoom: 0 }, aspect);
@@ -44,6 +54,17 @@ window.go = async () => {
     return m;
   };
   const sheets = {};
+  const only = ${JSON.stringify(only ?? '')};
+  if ('amis'.includes(only)) {
+    const sheet = document.createElement('canvas'); sheet.width = ${SIZE} * FRIENDS.length; sheet.height = ${SIZE};
+    const x = sheet.getContext('2d'); x.imageSmoothingQuality = 'high';
+    FRIENDS.forEach((f, i) => {
+      r.setAvatar(D.normalize3D({ ...D.DEFAULT_3D[f.sex], ...f }));
+      r.render({ yaw: .25, pitch: 0, zoom: .87 }, c.width, c.height, 0);
+      x.drawImage(c, (c.width - c.height) / 2, 0, c.height, c.height, i * ${SIZE}, 0, ${SIZE}, ${SIZE});
+    });
+    sheets.amis = sheet.toDataURL('image/jpeg', .88);
+  }
   for (const sex of ['homme', 'femme']) {
     const list = {
       face: D.FACES[sex], hairStyle: D.HAIR_STYLES[sex], eyeShape: D.EYE_SHAPES, browShape: D.BROW_SHAPES, nose: D.NOSES, lips: D.LIPS, mouthWidth: D.MOUTH_WIDTHS, ears: D.EARS, scar: D.SCARS,
@@ -51,7 +72,7 @@ window.go = async () => {
     };
     for (const [key, options] of Object.entries(list)) {
       const name = sex + '-' + key;
-      if (${JSON.stringify(only ?? '')} && !name.includes(${JSON.stringify(only ?? '')})) continue;
+      if (!name.includes(only)) continue;
       const sheet = document.createElement('canvas'); sheet.width = ${SIZE} * options.length; sheet.height = ${SIZE};
       const x = sheet.getContext('2d'); x.imageSmoothingQuality = 'high';
       const base = { ...D.DEFAULT_3D[sex], ...(key === 'hairStyle' || key === 'beard' ? { hairTone: .2 } : { hairStyle: sex === 'homme' ? 'degrade' : 'chignon' }) };

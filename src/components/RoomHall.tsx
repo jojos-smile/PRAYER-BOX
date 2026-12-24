@@ -8,6 +8,7 @@ import { arrowTarget, REVEAL_MS, ROOM_MAX_MEMBERS, RoomMember, RoomMessage, Room
 import { colors } from '../theme';
 import { Avatar } from './Avatar';
 import { Bowl } from './Bowl';
+import { HAT_WIDTH, HostHat } from './HostHat';
 
 const SEATS = Array.from({ length: ROOM_MAX_MEMBERS }, (_, i) => i);
 const CUSHIONS = ['#C9A227', '#E3A3B8', '#97BFE4', '#8BAF6A', '#B9A2DE', '#E58A33', '#4DB5AC'];
@@ -262,7 +263,7 @@ function Sitter({ member: m, self, host, lit, bowl, showReady, message, onPress 
         <View style={[styles.avatar, lit && styles.lit, !m.present && { opacity: 0.45 }]}>
           <Avatar config={m.avatar} size={AVATAR - 6} />
         </View>
-        {host && <Text style={styles.crown}>👑</Text>}
+        {host && <HostHat style={styles.hat} />}
         {showReady && m.ready && <Text style={styles.check}>✅</Text>}
       </Animated.View>
       <View style={[styles.namePill, lit && { backgroundColor: colors.gold }]}>
@@ -347,7 +348,7 @@ const styles = StyleSheet.create({
   halo: { position: 'absolute', top: 8, width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFF3B0' },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: colors.beige, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.white },
   lit: { borderColor: colors.gold, borderWidth: 4 },
-  crown: { position: 'absolute', top: -13, left: 13, fontSize: 17 },
+  hat: { position: 'absolute', top: -21, left: (AVATAR - HAT_WIDTH) / 2 },
   check: { position: 'absolute', top: -6, right: -8, fontSize: 14 },
   namePill: { position: 'absolute', bottom: 2, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 9, paddingHorizontal: 6, paddingVertical: 1, maxWidth: SEAT_W + 6 },
   name: { fontSize: 11, fontWeight: '800', color: colors.text, flexShrink: 1 },

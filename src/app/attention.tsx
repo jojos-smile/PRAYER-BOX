@@ -34,7 +34,7 @@ export default function Attention() {
             <DancingText
               label={`${GREETING} ${WARNING_TEXT}`}
               paragraphs={[GREETING, ...WARNING_TEXT.split('\n\n')]}
-              dances={(word, paragraph) => paragraph === 0 || word === 'Bible'}
+              motion={(word, paragraph) => (paragraph === 0 ? 'vague' : word === 'Bible' ? 'danse' : null)}
             />
           </View>
           <Button label={fromMenu ? 'Fermer' : "J'ai compris, commencer"} onPress={onContinue} />
